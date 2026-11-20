@@ -27,7 +27,7 @@ classifiers = [
 ]
 dependencies = [
     "pydantic>=2.0.0",
-    "openai==1.107.1",
+    "openai>=1.107.1,<4",
     "typing-extensions>=4.0.0",
     "requests>=2.25.0",
 ]
@@ -36,6 +36,7 @@ dependencies = [
 persist = [
     "sqlmodel>=0.0.16",
     "aiosqlite>=0.20.0",
+    "greenlet>=3.0",
 ]
 web = [
     "fastapi>=0.100.0",
@@ -43,6 +44,7 @@ web = [
     "python-multipart>=0.0.6",
     "sqlmodel>=0.0.16",
     "aiosqlite>=0.20.0",
+    "greenlet>=3.0",
 ]
 computer-use = [
     "playwright>=1.40.0", 

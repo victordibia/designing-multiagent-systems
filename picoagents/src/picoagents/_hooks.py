@@ -376,7 +376,7 @@ class LLMCompletionCheckHook(BaseEndHook):
         )
 
         # Or with a separate (cheaper) judge model:
-        judge = OpenAIChatCompletionClient(model="gpt-4.1-mini")
+        judge = OpenAIChatCompletionClient(model="gpt-6-luna")
         agent = Agent(
             ...,
             end_hooks=[LLMCompletionCheckHook(

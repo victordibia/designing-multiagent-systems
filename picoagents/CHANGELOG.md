@@ -7,9 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Cost estimates for OpenAI and Azure OpenAI clients.** Both clients now share one price table (`llm/_openai_pricing.py`) matched longest-prefix-first with date snapshots stripped. The Azure client previously substring-matched `"gpt-4"` inside `"gpt-4.1-mini"` and billed legacy GPT-4 rates ($30/$60 per MTok), about 75x too high; the OpenAI client fell back to GPT-4 rates for any model not in a three-row table. Unknown models now report `cost_estimate=0.0` with a logged warning instead of a wrong number. The table covers the gpt-6 tiers, gpt-4.1, gpt-4o and older ids.
+- **OpenTelemetry token metrics were never recorded.** `OpenTelemetryMiddleware` looked for `prompt_tokens`/`completion_tokens` on `Usage`, which has `tokens_input`/`tokens_output`, so `gen_ai.usage.input_tokens` and `output_tokens` were silently skipped. Both field sets are now read.
+- **Anthropic client resent empty assistant turns** (issue 32). An empty reply earlier in a conversation was converted to `{"role": "assistant", "content": ""}` and every later request failed with a 400. Empty assistant turns without tool calls are now dropped from the request.
+- **`picoagents[persist]` on current SQLModel.** Store timestamps are timezone-aware (`datetime.now(timezone.utc)`), which SQLModel 0.0.4x requires; naive `AgentResponse.timestamp` values are coerced on the way in. `greenlet` is now a declared dependency of the `persist` and `web` extras.
+- **`pytest.ini` was ignored.** The file used the `[tool:pytest]` header, which pytest reads only from `setup.cfg`, so `asyncio_mode`, the `integration` marker and the `-m "not integration"` default never applied. Header is now `[pytest]`.
+
 ### Changed
 
+- **Default models.** OpenAI and Azure OpenAI clients default to `gpt-6-luna` (OpenAI's listed replacement for `gpt-4.1-mini`, which shuts down 2027-01-14). The Anthropic client defaults to `claude-sonnet-5-5` (`claude-sonnet-4-5` retires 2026-11-30). Pass `model=` to keep an older id. Azure users need a deployment named for the new default or must pass `azure_deployment=`.
+- `openai` is pinned to `>=1.107.1,<4` instead of `==1.107.1`; the suite passes on 1.107.1 and 3.57.0.
+- Anthropic price table gains `claude-opus-5-5` and `claude-haiku-5-5` rows.
 - **BREAKING**: `MCPClientManager.get_session()` is now `get_client()`, with no alias. The method returns an `mcp.client.Client`, and the 2026-07-28 protocol has no sessions, so the old name described something the protocol removed. Callers that used the `get_client` alias added in 0.5.0 are unaffected.
+
+### Added
+
+- GitHub Actions workflow running the test suite on Python 3.10, 3.11 and 3.12.
+- `tests/test_pricing_and_usage.py` covering the fixes above.
 
 ## [0.5.0] - 2026-08-10
 

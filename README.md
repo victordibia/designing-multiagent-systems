@@ -57,7 +57,7 @@ The book is organized across 4 parts, taking you from theory to production:
 | Chapter   | Title                                     | Code                                              | Learning Outcome                                                                         |
 | --------- | ----------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | **Ch 14** | Business Questions from Unstructured Data | [`yc_analysis/`](examples/workflows/yc_analysis/) | Production case study: Analyze 5,000+ companies with cost optimization and checkpointing |
-| **Ch 17** | Software Engineering Agent                | [`swe_agent/`](examples/agents/swe_agent/)        | Build a complete software engineering agent with coding tools and workspace management   |
+| **Ch 15** | Software Engineering Agent                | [`swe_agent/`](examples/agents/swe_agent/)        | Build a complete software engineering agent with coding tools and workspace management   |
 
 ## Getting Started
 
@@ -153,7 +153,7 @@ client = OpenAIChatCompletionClient(model="gpt-4.1-mini")
 
 # Anthropic
 from picoagents import AnthropicChatCompletionClient
-client = AnthropicChatCompletionClient(model="claude-3-5-sonnet-20241022")
+client = AnthropicChatCompletionClient(model="claude-sonnet-5-5")
 
 # GitHub Models (free tier)
 client = OpenAIChatCompletionClient(

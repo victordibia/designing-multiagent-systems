@@ -67,12 +67,12 @@ PicoAgents implements complete, working examples of:
 picoagents/
 ├── src/picoagents/
 │   ├── agents/            # Agent implementations (Ch 4-5)
-│   ├── workflow/          # Workflow orchestration (Ch 5)
-│   ├── orchestration/     # Autonomous coordination (Ch 6)
+│   ├── workflow/          # Workflow orchestration (Ch 6)
+│   ├── orchestration/     # Autonomous coordination (Ch 7)
 │   ├── tools/             # Tool system and built-in tools
-│   ├── eval/              # Evaluation framework (Ch 8)
+│   ├── eval/              # Evaluation framework (Ch 10)
 │   ├── webui/             # Web interface with auto-discovery
-│   ├── llm/               # LLM clients (OpenAI, Azure)
+│   ├── llm/               # LLM clients (OpenAI, Azure OpenAI, Anthropic)
 │   ├── memory/            # Memory implementations
 │   └── termination/       # Termination conditions
 └── tests/                 # Comprehensive test suite

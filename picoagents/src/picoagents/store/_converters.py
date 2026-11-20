@@ -7,7 +7,17 @@ serialization methods (model_dump, to_dict) wherever possible.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
+
+
+def _utcnow() -> datetime:
+    """Timezone-aware UTC now. SQLModel 0.0.4x rejects naive datetimes."""
+    return datetime.now(timezone.utc)
+
+
+def _aware(dt: datetime) -> datetime:
+    """Coerce a naive datetime (assumed UTC) to timezone-aware."""
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from ._models import (
@@ -73,7 +83,7 @@ def agent_response_to_db_run(
         cost_estimate=response.usage.cost_estimate,
         trace_id=trace_id,
         tags=tags,
-        created_at=response.timestamp or datetime.utcnow(),
+        created_at=_aware(response.timestamp) if response.timestamp else _utcnow(),
     )
 
 
@@ -253,7 +263,7 @@ def eval_results_to_db(
         total_tasks=len(results.task_ids) * len(results.target_names),
         completed_tasks=len(results.task_ids) * len(results.target_names),
         file_path=file_path,
-        completed_at=datetime.utcnow(),
+        completed_at=_utcnow(),
     )
 
     db_results = []

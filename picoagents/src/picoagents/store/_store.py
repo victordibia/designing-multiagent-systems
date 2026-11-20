@@ -24,7 +24,12 @@ from __future__ import annotations
 import json
 import logging
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timezone
+
+
+def _utcnow() -> datetime:
+    """Timezone-aware UTC now. SQLModel 0.0.4x rejects naive datetimes."""
+    return datetime.now(timezone.utc)
 from pathlib import Path
 from typing import (
     TYPE_CHECKING,
@@ -159,7 +164,7 @@ class PicoStore:
             "finish_reason": response.finish_reason,
             "created_at": response.timestamp.isoformat()
             if response.timestamp
-            else datetime.utcnow().isoformat(),
+            else _utcnow().isoformat(),
             "response": response.model_dump(mode="json"),
         }
         file_path = self._runs_dir / f"run_{run_id}.json"
@@ -194,7 +199,7 @@ class PicoStore:
             "run_type": "orchestrator",
             "agent_name": db_run.agent_name,
             "finish_reason": db_run.finish_reason,
-            "created_at": datetime.utcnow().isoformat(),
+            "created_at": _utcnow().isoformat(),
             "response": response.model_dump(mode="json"),
         }
         file_path = self._runs_dir / f"run_{run_id}.json"
@@ -403,7 +408,7 @@ class PicoStore:
             sess.add(db_task)
 
             dataset.task_count += 1
-            dataset.updated_at = datetime.utcnow()
+            dataset.updated_at = _utcnow()
             sess.add(dataset)
 
             await sess.commit()
@@ -425,7 +430,7 @@ class PicoStore:
                 elif hasattr(task, key):
                     setattr(task, key, value)
 
-            task.updated_at = datetime.utcnow()
+            task.updated_at = _utcnow()
             sess.add(task)
             await sess.commit()
             await sess.refresh(task)
@@ -441,7 +446,7 @@ class PicoStore:
             dataset = await sess.get(DBDataset, task.dataset_id)
             if dataset:
                 dataset.task_count = max(0, dataset.task_count - 1)
-                dataset.updated_at = datetime.utcnow()
+                dataset.updated_at = _utcnow()
                 sess.add(dataset)
 
             await sess.delete(task)

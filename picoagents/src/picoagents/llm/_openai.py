@@ -33,6 +33,7 @@ except ImportError:
 from .._component_config import Component
 from ..messages import AssistantMessage, Message, ToolCallRequest
 from ..types import ChatCompletionChunk, ChatCompletionResult, Usage
+from ._openai_pricing import estimate_cost
 from ._base import (
     AuthenticationError,
     BaseChatCompletionClient,
@@ -45,7 +46,7 @@ from ._base import (
 class OpenAIChatCompletionClientConfig(BaseModel):
     """Configuration for OpenAIChatCompletionClient serialization."""
 
-    model: str = "gpt-4.1-mini"
+    model: str = "gpt-6-luna"
     api_key: Optional[str] = None
     base_url: Optional[str] = None
     organization: Optional[str] = None
@@ -68,7 +69,7 @@ class OpenAIChatCompletionClient(
 
     def __init__(
         self,
-        model: str = "gpt-4.1-mini",
+        model: str = "gpt-6-luna",
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
         organization: Optional[str] = None,
@@ -375,7 +376,8 @@ class OpenAIChatCompletionClient(
         """
         Estimate the cost of the API call based on token usage.
 
-        Note: These are approximate rates and may not reflect current pricing.
+        Prices come from the shared table in ``_openai_pricing``; an unknown
+        model id reports 0.0 and logs a warning rather than guessing.
 
         Args:
             usage: OpenAI usage object
@@ -383,21 +385,7 @@ class OpenAIChatCompletionClient(
         Returns:
             Estimated cost in USD
         """
-        # Approximate pricing (as of 2024, rates may vary)
-        pricing = {
-            "gpt-4": {"input": 0.03 / 1000, "output": 0.06 / 1000},
-            "gpt-4-turbo": {"input": 0.01 / 1000, "output": 0.03 / 1000},
-            "gpt-3.5-turbo": {"input": 0.0005 / 1000, "output": 0.0015 / 1000},
-        }
-
-        model_pricing = pricing.get(
-            self.model, pricing["gpt-4"]
-        )  # Default to GPT-4 pricing
-
-        input_cost = usage.prompt_tokens * model_pricing["input"]
-        output_cost = usage.completion_tokens * model_pricing["output"]
-
-        return input_cost + output_cost
+        return estimate_cost(usage.prompt_tokens, usage.completion_tokens, self.model)
 
     def _make_schema_compatible(self, schema: Dict[str, Any]) -> Dict[str, Any]:
         """

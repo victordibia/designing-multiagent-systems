@@ -33,6 +33,7 @@ except ImportError:
 from .._component_config import Component
 from ..messages import AssistantMessage, Message, ToolCallRequest
 from ..types import ChatCompletionChunk, ChatCompletionResult, Usage
+from ._openai_pricing import estimate_cost
 from ._base import (
     AuthenticationError,
     BaseChatCompletionClient,
@@ -45,7 +46,7 @@ from ._base import (
 class AzureOpenAIChatCompletionClientConfig(BaseModel):
     """Configuration for AzureOpenAIChatCompletionClient serialization."""
 
-    model: str = "gpt-4.1-mini"
+    model: str = "gpt-6-luna"
     azure_endpoint: Optional[str] = None
     api_key: Optional[str] = None
     api_version: str = "2024-10-21"
@@ -69,7 +70,7 @@ class AzureOpenAIChatCompletionClient(
 
     def __init__(
         self,
-        model: str = "gpt-4.1-mini",
+        model: str = "gpt-6-luna",
         azure_endpoint: Optional[str] = None,
         api_key: Optional[str] = None,
         api_version: str = "2024-10-21",
@@ -404,7 +405,9 @@ class AzureOpenAIChatCompletionClient(
         """
         Estimate the cost of the Azure OpenAI API call based on token usage.
 
-        Note: These are approximate rates and may vary based on your Azure contract.
+        Prices come from the shared table in ``_openai_pricing`` (list prices;
+        Azure contracts may differ). The model id is tried first, then the
+        deployment name. An unknown model reports 0.0 and logs a warning.
 
         Args:
             usage: Azure OpenAI usage object
@@ -412,32 +415,9 @@ class AzureOpenAIChatCompletionClient(
         Returns:
             Estimated cost in USD
         """
-        # Approximate pricing (similar to OpenAI, but may vary by Azure contract)
-        pricing = {
-            "gpt-4": {"input": 0.03 / 1000, "output": 0.06 / 1000},
-            "gpt-4-turbo": {"input": 0.01 / 1000, "output": 0.03 / 1000},
-            "gpt-3.5-turbo": {"input": 0.0005 / 1000, "output": 0.0015 / 1000},
-        }
-
-        # Try to match model name or deployment name
-        model_key = None
-        for key in pricing.keys():
-            model_lower = self.model.lower() if self.model else ""
-            deployment_lower = (
-                self.azure_deployment.lower() if self.azure_deployment else ""
-            )
-            if key in model_lower or key in deployment_lower:
-                model_key = key
-                break
-
-        model_pricing = pricing.get(model_key) if model_key else None
-        if not model_pricing:
-            model_pricing = pricing["gpt-4"]  # Default to GPT-4 pricing
-
-        input_cost = usage.prompt_tokens * model_pricing["input"]
-        output_cost = usage.completion_tokens * model_pricing["output"]
-
-        return input_cost + output_cost
+        return estimate_cost(
+            usage.prompt_tokens, usage.completion_tokens, self.model, self.azure_deployment
+        )
 
     def _make_schema_compatible(self, schema: Dict[str, Any]) -> Dict[str, Any]:
         """
