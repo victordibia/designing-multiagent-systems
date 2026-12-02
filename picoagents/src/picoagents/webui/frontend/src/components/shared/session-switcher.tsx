@@ -23,6 +23,9 @@ interface SessionSwitcherProps {
   entityId: string;
   entityType: "agent" | "orchestrator";
   currentSessionId?: string;
+  /** Live metadata for the active session, so the trigger's message count
+   *  tracks each run instead of the list fetched when the menu last opened. */
+  currentSession?: SessionInfo;
   onSessionChange: (sessionId: string | undefined) => void;
 }
 
@@ -30,6 +33,7 @@ export function SessionSwitcher({
   entityId,
   entityType,
   currentSessionId,
+  currentSession: liveSession,
   onSessionChange,
 }: SessionSwitcherProps) {
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
@@ -105,7 +109,10 @@ export function SessionSwitcher({
     return date.toLocaleDateString();
   };
 
-  const currentSession = sessions.find((s) => s.id === currentSessionId);
+  const currentSession =
+    liveSession && liveSession.id === currentSessionId
+      ? liveSession
+      : sessions.find((s) => s.id === currentSessionId);
 
   return (
     <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>

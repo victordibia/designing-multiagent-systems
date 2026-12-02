@@ -11,7 +11,7 @@ import { Bot, GitBranch, SearchX, Users } from "lucide-react";
 import { AppSidebar } from "@/components/shell/app-sidebar";
 import { TopBar, type Crumb } from "@/components/shell/top-bar";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { SidebarInset, SidebarProvider, useIsMobile } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AgentView } from "@/components/agent/agent-view";
@@ -119,6 +119,10 @@ function AppShell() {
 
   // ---- debug panel ----
   const [debugEvents, setDebugEvents] = useState<StreamEvent[]>([]);
+  // On phones the debug panel is an overlay that starts closed; the docked
+  // desktop state is remembered separately.
+  const isMobile = useIsMobile();
+  const [mobileDebugOpen, setMobileDebugOpen] = useState(false);
   const [debugOpen, setDebugOpen] = useState(
     () => localStorage.getItem("debugPanelOpen") !== "false"
   );
@@ -377,12 +381,19 @@ function AppShell() {
         <TopBar
           crumbs={crumbs}
           showDebugToggle={isEntityPage}
-          debugOpen={debugOpen}
-          onToggleDebug={() => setDebugOpen((o) => !o)}
+          debugOpen={isMobile ? mobileDebugOpen : debugOpen}
+          onToggleDebug={() =>
+            isMobile ? setMobileDebugOpen((o) => !o) : setDebugOpen((o) => !o)
+          }
         />
-        <div className="flex min-h-0 flex-1">
+        <div className="relative flex min-h-0 flex-1">
           <div className="min-w-0 flex-1 overflow-hidden">{renderContent()}</div>
-          {isEntityPage && debugOpen && (
+          {isEntityPage && isMobile && mobileDebugOpen && (
+            <div className="absolute inset-0 z-20 bg-background">
+              <DebugPanel events={debugEvents} onClear={() => setDebugEvents([])} />
+            </div>
+          )}
+          {isEntityPage && !isMobile && debugOpen && (
             <>
               <div
                 className="group relative w-1 shrink-0 cursor-col-resize bg-border hover:bg-accent"

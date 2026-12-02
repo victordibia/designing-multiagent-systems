@@ -74,7 +74,6 @@ class PicoAgentsWebUIServer:
         # Initialize components
         self.registry = EntityRegistry(entities_dir)
         self.session_manager = SessionManager()
-        self.execution_engine = ExecutionEngine(self.session_manager)
 
         # Persistence store (optional — requires picoagents[persist])
         self._store = None
@@ -87,6 +86,8 @@ class PicoAgentsWebUIServer:
                 "sqlmodel not installed — persistence disabled. "
                 "Install with: pip install picoagents[persist]"
             )
+
+        self.execution_engine = ExecutionEngine(self.session_manager, store=self._store)
 
     def create_app(self) -> FastAPI:
         """Create the FastAPI application with all routes and middleware."""

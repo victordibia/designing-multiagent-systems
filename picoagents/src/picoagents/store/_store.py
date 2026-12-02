@@ -47,6 +47,7 @@ from sqlmodel import SQLModel, col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from ._converters import (
+    _aware,
     agent_response_to_db_run,
     dataset_to_db,
     db_to_dataset,
@@ -162,7 +163,7 @@ class PicoStore:
             "agent_name": agent.name,
             "model": db_run.model,
             "finish_reason": response.finish_reason,
-            "created_at": response.timestamp.isoformat()
+            "created_at": _aware(response.timestamp).isoformat()
             if response.timestamp
             else _utcnow().isoformat(),
             "response": response.model_dump(mode="json"),

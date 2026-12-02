@@ -155,7 +155,7 @@ function CreateTargetForm({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [configJson, setConfigJson] = useState(
-    '{\n  "model": "gpt-6-luna",\n  "instructions": "You are a helpful assistant."\n}'
+    '{\n  "model_provider": "openai",\n  "model_name": "gpt-6-luna",\n  "system_prompt": "You are a helpful assistant."\n}'
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -60,7 +60,10 @@ export function RunDetail({ run, entities = [] }: RunDetailProps) {
       ? `${(run.duration_ms / 1000).toFixed(1)}s`
       : `${run.duration_ms}ms`;
 
-  const messages: Message[] = runData?.response?.messages ?? [];
+  // Orchestrator runs carry messages at the top level; agent runs keep them
+  // inside the response's context.
+  const messages: Message[] =
+    runData?.response?.messages ?? runData?.response?.context?.messages ?? [];
 
   const producer = entities.find(
     (e) => e.name === run.agent_name || e.id === run.agent_name

@@ -211,6 +211,9 @@ function ResultRow({
     result.duration_ms >= 1000
       ? `${(result.duration_ms / 1000).toFixed(1)}s`
       : `${result.duration_ms}ms`;
+  const judgeFailed = Object.values(result.reasoning ?? {}).some((t) =>
+    String(t).startsWith("Judge error")
+  );
 
   return (
     <div>
@@ -241,6 +244,14 @@ function ResultRow({
             >
               trajectory
             </button>
+          )}
+          {judgeFailed && (
+            <span
+              className="rounded border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive"
+              title="The judge call failed; this score is the neutral placeholder, not a verdict."
+            >
+              judge failed
+            </span>
           )}
           <ScoreBadge score={result.overall_score} />
           <span>{dur}</span>

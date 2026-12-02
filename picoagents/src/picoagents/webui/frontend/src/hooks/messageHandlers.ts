@@ -73,6 +73,16 @@ export class AgentMessageHandler implements MessageHandler {
         if (event.data?.messages) {
           const lastMessage =
             event.data.messages[event.data.messages.length - 1];
+          if (lastMessage?.role === "assistant" && !lastMessage.content) {
+            // A tool-call-only turn (for example one waiting on approval)
+            // has nothing to say yet: drop any streaming placeholder rather
+            // than leaving an empty bubble.
+            const trimmed = this.currentMessage
+              ? currentMessages.slice(0, -1)
+              : currentMessages;
+            this.currentMessage = null;
+            return trimmed;
+          }
           if (lastMessage?.role === "assistant") {
             this.currentMessage = {
               role: "assistant",

@@ -157,6 +157,10 @@ export function useEntityExecution(
           ? pendingApprovalResponses
           : undefined);
 
+      // The session this run belongs to; learned from the first event when
+      // the backend creates one for us.
+      let activeSessionId: string | undefined = currentSession?.id;
+
       try {
         const request: RunEntityRequest = {
           messages: newMessages, // Send only NEW messages
@@ -180,6 +184,8 @@ export function useEntityExecution(
           abortControllerRef.current.signal
         )) {
           onDebugEvent(event);
+
+          if (event.session_id) activeSessionId = event.session_id;
 
           // Capture session_id from first event and update parent
           if (!currentSession && event.session_id && onSessionChange) {
@@ -250,6 +256,18 @@ export function useEntityExecution(
         setIsStreaming(false);
         setCurrentAgentSpeaking(null);
         abortControllerRef.current = null;
+
+        // Pull the session's real metadata (message count, last activity) so
+        // the conversation switcher reflects what the backend stored.
+        if (activeSessionId && onSessionChange) {
+          try {
+            const sessions = await apiClient.getSessions(entityId);
+            const fresh = sessions.find((s) => s.id === activeSessionId);
+            if (fresh) onSessionChange(fresh);
+          } catch (e) {
+            console.warn("Failed to refresh session metadata:", e);
+          }
+        }
       }
     },
     [

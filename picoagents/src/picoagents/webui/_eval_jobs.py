@@ -121,9 +121,15 @@ class EvalJobManager:
                     continue
 
                 if tc_data.get("target_type") == "picoagent":
-                    config_dict = tc_data.get("config", {})
+                    config_dict = dict(tc_data.get("config") or {})
                     if config_dict:
-                        agent_config = AgentConfig.from_dict(config_dict)
+                        config_dict.setdefault("name", tc_data.get("name") or tid)
+                        try:
+                            agent_config = AgentConfig.from_dict(config_dict)
+                        except Exception as e:
+                            raise ValueError(
+                                f"Target {tc_data.get('name') or tid}: invalid config ({e})"
+                            ) from e
                         targets.append(PicoAgentTarget(agent_config))
                     else:
                         logger.warning(
@@ -133,8 +139,11 @@ class EvalJobManager:
             if not targets:
                 raise ValueError("No valid targets found")
 
-            # Create judge
-            judge = self._create_judge(judge_config)
+            # Create judge. With no explicit judge config, score with the
+            # same provider/model as the first target so a run configured for
+            # Azure or Anthropic does not silently fall back to an OpenAI key
+            # that may not exist.
+            judge = self._create_judge(judge_config, like=targets[0].config)
 
             # Run evaluation task-by-task for progress tracking
             from ..eval._runner import EvalRunner
@@ -224,15 +233,24 @@ class EvalJobManager:
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
 
-    def _create_judge(self, judge_config: Optional[Dict[str, Any]]):
-        """Create a judge from config dict."""
+    def _create_judge(self, judge_config: Optional[Dict[str, Any]], like: Any = None):
+        """Create a judge from config dict.
+
+        Args:
+            judge_config: Optional judge settings from the launch request.
+            like: An AgentConfig whose provider and model the default judge
+                copies when ``judge_config`` is empty.
+        """
         from ..eval.judges import LLMEvalJudge
 
         if not judge_config:
-            # Default: use a basic LLM judge
             from ..eval._config import AgentConfig
 
-            config = AgentConfig(name="judge")
+            config = AgentConfig(
+                name="judge",
+                model_provider=getattr(like, "model_provider", "openai"),
+                model_name=getattr(like, "model_name", "gpt-4o-mini"),
+            )
             model_client = config._create_model_client()
             return LLMEvalJudge(client=model_client)
 

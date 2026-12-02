@@ -212,13 +212,36 @@ def serve(
     )
 
     if entities:
+        used: set = set()
         for i, entity in enumerate(entities):
-            # Auto-generate ID from entity name or use index-based fallback
-            entity_id = getattr(entity, "name", f"entity_{i}")
+            entity_id = _entity_id(entity, i, used)
+            used.add(entity_id)
             server.register_entity(entity_id, entity)
             logger.info(f"Registered entity: {entity_id}")
 
     server.start(auto_open=auto_open)
+
+
+def _entity_id(entity: Any, index: int, used: "set[str]") -> str:
+    """Stable, readable id for an in-memory entity.
+
+    Agents and orchestrators carry a ``name``; workflows carry
+    ``metadata.name``. Spaces become underscores so the id is routable, and a
+    numeric suffix keeps two entities with the same name apart instead of the
+    second silently replacing the first.
+    """
+    name = getattr(entity, "name", None)
+    if not name:
+        metadata = getattr(entity, "metadata", None)
+        name = getattr(metadata, "name", None)
+    if not name or not isinstance(name, str):
+        name = f"entity_{index}"
+    base = "_".join(name.split()) or f"entity_{index}"
+    candidate, n = base, 2
+    while candidate in used:
+        candidate = f"{base}_{n}"
+        n += 1
+    return candidate
 
 
 def scan_entities(directory: str) -> List[Entity]:

@@ -9,7 +9,7 @@ from typing import Any, AsyncGenerator, List, Optional
 
 from .._cancellation_token import CancellationToken
 from ..messages import Message
-from ..types import AgentResponse
+from ..types import AgentResponse, OrchestrationResponse
 from ..workflow import WorkflowRunner
 from ._models import WebUIStreamEvent
 from ._sessions import SessionManager
@@ -20,13 +20,29 @@ logger: logging.Logger = logging.getLogger(__name__)
 class ExecutionEngine:
     """Engine for executing PicoAgents entities with session management."""
 
-    def __init__(self, session_manager: SessionManager) -> None:
+    def __init__(self, session_manager: SessionManager, store: Any = None) -> None:
         """Initialize execution engine.
 
         Args:
             session_manager: Session manager for tracking executions
+            store: Optional PicoStore. When present, every completed agent and
+                orchestrator run is saved so it appears on the History page,
+                the same way ``persist=True`` does for ``run()``.
         """
         self.session_manager = session_manager
+        self.store = store
+
+    async def _persist(self, kind: str, entity: Any, response: Any) -> None:
+        """Save a finished run; never let a storage error break the stream."""
+        if self.store is None:
+            return
+        try:
+            if kind == "agent":
+                await self.store.save_agent_run(entity, response)
+            else:
+                await self.store.save_orchestrator_run(entity, response)
+        except Exception as e:
+            logger.warning(f"Failed to persist {kind} run: {e}")
 
     async def execute_agent_stream(
         self,
@@ -103,6 +119,9 @@ class ExecutionEngine:
 
                 yield f"data: {wrapped_event.model_dump_json()}\n\n"
 
+                if isinstance(event, AgentResponse):
+                    await self._persist("agent", agent, event)
+
             # Update session with final context
             # Agent has already updated context.messages internally
             await self.session_manager.update(session_id, context)
@@ -148,12 +167,15 @@ class ExecutionEngine:
         try:
             # Stream raw orchestrator events
             async for event in orchestrator.run_stream(
-                context.messages, cancellation_token=cancellation_token
+                context.messages, cancellation_token=cancellation_token, verbose=True
             ):
                 wrapped_event = WebUIStreamEvent(
                     session_id=session_id, event=event
                 )
                 yield f"data: {wrapped_event.model_dump_json()}\n\n"
+
+                if isinstance(event, OrchestrationResponse):
+                    await self._persist("orchestrator", orchestrator, event)
 
             # Update session
             await self.session_manager.update(session_id, context)

@@ -16,8 +16,16 @@ def _utcnow() -> datetime:
 
 
 def _aware(dt: datetime) -> datetime:
-    """Coerce a naive datetime (assumed UTC) to timezone-aware."""
-    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+    """Coerce a naive datetime to timezone-aware UTC.
+
+    Responses and events stamp themselves with ``datetime.now()``, which is
+    naive *local* time, so a naive value is read as local and converted; a
+    bare ``replace(tzinfo=utc)`` would shift it by the machine's UTC offset
+    and the History page would show fresh runs as hours old.
+    """
+    if dt.tzinfo is not None:
+        return dt.astimezone(timezone.utc)
+    return dt.astimezone().astimezone(timezone.utc)
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from ._models import (

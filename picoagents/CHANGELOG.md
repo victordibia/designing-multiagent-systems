@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **WebUI runs never reached the History page.** The web interface streamed agent and orchestrator runs without saving them, so History and the Overview's recent activity stayed empty however much you ran. The execution engine now saves every completed run through the persistence store, the same way `persist=True` does for `run()`.
+- **WebUI run timestamps were hours off.** `AgentResponse.timestamp` is naive local time, and the store stamped it as UTC, so a run made a minute ago showed as "8h ago" west of Greenwich. Naive timestamps are now read as local time and converted.
+- **History detail showed "No messages" for agent runs.** The page read `response.messages`, which only orchestrator runs have; agent runs keep theirs in `response.context.messages`. Both are read.
+- **In-memory workflows had no input form in the WebUI.** `serve(entities=[workflow])` registered the workflow without inferring its input schema, so the page said "No input schema defined" and every execution failed validation. The registry now shares the schema inference used for discovered workflows, and `serve()` names workflows from `metadata.name` instead of `entity_4`.
+- **Built-in dataset import was broken in the WebUI.** `/api/eval/builtin-datasets` returned bare names while the import panel expected objects, so every row rendered as "( tasks)" and the import request was sent without a name (422). The endpoint now returns name, description, task count and categories.
+- **Evaluation targets created in the WebUI silently ran the wrong model.** The form's template used `model` and `instructions`, which `AgentConfig.from_dict` ignored, and `from_dict` required a `name` the saved config never had. The template now uses the real keys, `model`/`instructions` are accepted as aliases, and the target's name is injected.
+- **The default evaluation judge always used OpenAI.** A run whose targets are on Azure or Anthropic scored with an OpenAI client that may have no key, and a failed judge call returned a neutral 5/10 that the results list showed as "passed". The default judge now copies the first target's provider and model, and results whose judge call failed carry a "judge failed" badge.
+- **Conversation message count never updated.** The switcher's "Conversation (0 msgs)" stayed at zero because it only refreshed when the menu opened; it now reflects each completed run.
+- **Empty assistant bubble on tool-approval turns.** A turn that stopped to ask for approval rendered an empty bubble with a token count above the banner.
 - **Cost estimates for OpenAI and Azure OpenAI clients.** Both clients now share one price table (`llm/_openai_pricing.py`) matched longest-prefix-first with date snapshots stripped. The Azure client previously substring-matched `"gpt-4"` inside `"gpt-4.1-mini"` and billed legacy GPT-4 rates ($30/$60 per MTok), about 75x too high; the OpenAI client fell back to GPT-4 rates for any model not in a three-row table. Unknown models now report `cost_estimate=0.0` with a logged warning instead of a wrong number. The table covers the gpt-6 tiers, gpt-4.1, gpt-4o and older ids.
 - **OpenTelemetry token metrics were never recorded.** `OpenTelemetryMiddleware` looked for `prompt_tokens`/`completion_tokens` on `Usage`, which has `tokens_input`/`tokens_output`, so `gen_ai.usage.input_tokens` and `output_tokens` were silently skipped. Both field sets are now read.
 - **Anthropic client resent empty assistant turns** (issue 32). An empty reply earlier in a conversation was converted to `{"role": "assistant", "content": ""}` and every later request failed with a 400. Empty assistant turns without tool calls are now dropped from the request.
@@ -24,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **WebUI on phones.** Below 768px the sidebar is an off-canvas drawer that closes on navigation and the debug panel is a closed-by-default overlay, so the content column no longer collapses to a few words per line.
+- Orchestrator runs in the WebUI stream verbose events (`agent_selection`, `agent_execution_start`, `agent_execution_complete`), so the debug panel shows which agent is speaking.
 - GitHub Actions workflow running the test suite on Python 3.10, 3.11 and 3.12.
 - `tests/test_pricing_and_usage.py` covering the fixes above.
 

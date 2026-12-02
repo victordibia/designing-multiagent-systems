@@ -108,6 +108,7 @@ export function OrchestratorView({
                 entityId={selectedOrchestrator.id}
                 entityType="orchestrator"
                 currentSessionId={currentSession?.id}
+                currentSession={currentSession}
                 onSessionChange={handleLocalSessionChange}
               />
               <div className="h-4 w-px bg-border" />

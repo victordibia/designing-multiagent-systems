@@ -7,7 +7,12 @@ Manages discovered entities and provides access to them for execution.
 import logging
 from typing import Any, Dict, List, Optional
 
-from ._discovery import PicoAgentsScanner
+from ._discovery import (
+    PicoAgentsScanner,
+    infer_workflow_input_schema,
+    workflow_start_step,
+    workflow_step_ids,
+)
 from ._models import Entity
 
 logger: logging.Logger = logging.getLogger(__name__)
@@ -280,21 +285,12 @@ class EntityRegistry:
             from ..workflow import Workflow
 
             if isinstance(entity_obj, Workflow):
-                # Extract workflow-specific info
-                steps = (
-                    list(getattr(entity_obj, "steps", {}).keys())
-                    if hasattr(entity_obj, "steps")
-                    else []
-                )
-                start_step = getattr(entity_obj, "start_step", None)
-                input_schema = getattr(entity_obj, "input_schema", None)
-
                 return WorkflowInfo(
                     **common_attrs,
                     type="workflow",
-                    steps=steps,
-                    start_step=start_step,
-                    input_schema=input_schema,
+                    steps=workflow_step_ids(entity_obj),
+                    start_step=workflow_start_step(entity_obj),
+                    input_schema=infer_workflow_input_schema(entity_obj),
                 )
         except ImportError:
             pass
@@ -382,20 +378,12 @@ class EntityRegistry:
             getattr(entity_obj, "run_stream")
         ):
             # Treat as workflow
-            steps = (
-                list(getattr(entity_obj, "steps", {}).keys())
-                if hasattr(entity_obj, "steps")
-                else []
-            )
-            start_step = getattr(entity_obj, "start_step", None)
-            input_schema = getattr(entity_obj, "input_schema", None)
-
             return WorkflowInfo(
                 **common_attrs,
                 type="workflow",
-                steps=steps,
-                start_step=start_step,
-                input_schema=input_schema,
+                steps=workflow_step_ids(entity_obj),
+                start_step=workflow_start_step(entity_obj),
+                input_schema=infer_workflow_input_schema(entity_obj),
             )
 
         return None
