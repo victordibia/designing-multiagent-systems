@@ -21,7 +21,8 @@ RULES = [
 
     ("reveal", ERROR,
      r"\b(the key insight|what'?s actually happening|the real reason|"
-     r"the core mechanism|here'?s the thing|let that sink in|make no mistake)\b",
+     r"the core mechanism|here'?s the thing|let that sink in|make no mistake|"
+     r"the part that (helps|matters|works|made it work)( the)? most|what (helps|matters) most)\b",
      "reveal framing - state the thing directly"),
 
     ("announce", ERROR,
