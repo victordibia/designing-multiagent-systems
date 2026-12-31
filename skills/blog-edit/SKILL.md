@@ -116,4 +116,4 @@ python3 scripts/provenance.py draft.md --transcript notes.md --sources sources.t
 
 The rules here came from one writer's edits. Yours will differ. When you correct the same thing twice, add it: a phrase goes in `RULES` in `slopcheck.py` or `STOCK` in `seriescheck.py`, a judgement goes in this file. The skill improves as it learns your taste.
 
-Revisit the rules periodically, and whenever you move to a new model. As models get better, they stop making some of these mistakes. Run the skill on a few recent drafts, and remove the rules and instructions that no longer find anything.
+Of course, skills are not static. They need to be revisited as the models improve and as your own writing requirements change.
