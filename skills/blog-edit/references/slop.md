@@ -91,7 +91,7 @@ contains and nothing else.
 bad:   ## How it actually works
 bad:   ## What's really going on here
 good:  ## The Multi-Agent Architecture
-good:  ## What one agent was doing
+good:  ## Agents need explicit roles and shared state
 ```
 
 ### Marketing vocabulary
@@ -117,7 +117,8 @@ job is to make the next sentence feel bigger. Every sentence has to pass
 
 ```
 bad:   ## The twist
-good:  ## Three attempts, then an engineer takes over
+bad:   ## Three attempts, then an engineer takes over   (narrates; names no concept)
+good:  ## Limit retries and define an escalation path
 ```
 
 ---

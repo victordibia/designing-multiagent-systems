@@ -63,7 +63,7 @@ Assume they came from a search result, have not read the other posts, and were n
 
 ### 4. Headings and clarity
 
-- A heading names what the section holds, or states what was done and what came of it, in plain words. "Three attempts, then an engineer takes over" beats "The twist".
+- A heading names what the section holds, or states what was done and what came of it, in plain words. State the technical concept and the claim: "Limit retries and define an escalation path" beats "The twist". Do not narrate events either: "Three attempts, then an engineer takes over" names no concept.
 - Conventional headings. A question as a heading only when the section answers it directly.
 - One idea per paragraph. Ordinary words. Replace a label with the thing: "a stricter profile" becomes what it turns on.
 - If a sentence needs reading twice, split it or give an example.
