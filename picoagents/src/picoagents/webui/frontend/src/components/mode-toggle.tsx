@@ -41,7 +41,7 @@ export function ModeToggle() {
 
   if (!mounted) {
     return (
-      <Button variant="ghost" size="icon" className="size-7" aria-label="Theme">
+      <Button variant="ghost" size="icon" className="size-8" aria-label="Theme">
         <Sun className="size-4 opacity-0" />
       </Button>
     );
@@ -51,7 +51,7 @@ export function ModeToggle() {
     <Button
       variant="ghost"
       size="icon"
-      className="size-7"
+      className="size-8"
       onClick={() => setTheme(next)}
       title={`Theme: ${LABEL[current]} - click for ${LABEL[next]}`}
       aria-label={`Theme: ${LABEL[current]}. Switch to ${LABEL[next]}.`}

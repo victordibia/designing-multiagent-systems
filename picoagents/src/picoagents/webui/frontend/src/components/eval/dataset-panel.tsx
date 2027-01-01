@@ -4,10 +4,14 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EmptyState } from "@/components/shared/empty-state";
+import { ListRow } from "@/components/shared/list-row";
+import { plural } from "@/lib/utils";
 import { DatasetDetail } from "@/components/eval/dataset-detail";
 import { evalApiClient } from "@/services/eval-api";
 import {
@@ -17,7 +21,6 @@ import {
   ArrowLeft,
   RefreshCw,
   Database,
-  FileText,
 } from "lucide-react";
 import type { Dataset, BuiltinDataset } from "@/types/eval";
 
@@ -26,6 +29,7 @@ export function DatasetPanel() {
   const [builtins, setBuiltins] = useState<BuiltinDataset[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedDataset, setSelectedDataset] = useState<Dataset | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Dataset | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [showImport, setShowImport] = useState(false);
 
@@ -87,7 +91,7 @@ export function DatasetPanel() {
           </Button>
           <span className="text-sm font-medium">{selectedDataset.name}</span>
           <Badge variant="outline" className="text-xs">
-            {selectedDataset.task_count} tasks
+            {plural(selectedDataset.task_count, "task")}
           </Badge>
         </div>
         <div className="flex-1 overflow-auto">
@@ -104,12 +108,11 @@ export function DatasetPanel() {
     <div className="flex flex-col h-full">
       {/* Header */}
       <div className="flex items-center gap-2 border-b px-4 py-3">
-        <h3 className="text-sm font-semibold">Datasets</h3>
+        <h2 className="text-sm font-semibold">Datasets</h2>
         <div className="ml-auto flex items-center gap-1">
           <Button
             variant="outline"
             size="sm"
-            className="h-7 text-xs"
             onClick={() => setShowImport(!showImport)}
           >
             <Download className="h-3 w-3 mr-1" />
@@ -118,18 +121,12 @@ export function DatasetPanel() {
           <Button
             variant="outline"
             size="sm"
-            className="h-7 text-xs"
             onClick={() => setShowCreate(!showCreate)}
           >
             <Plus className="h-3 w-3 mr-1" />
             Create
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7"
-            onClick={load}
-          >
+          <Button variant="ghost" size="icon" className="size-8" aria-label="Refresh" title="Refresh" onClick={load}>
             <RefreshCw className="h-3.5 w-3.5" />
           </Button>
         </div>
@@ -155,13 +152,12 @@ export function DatasetPanel() {
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-medium">{b.name}</p>
                       <p className="text-xs text-muted-foreground truncate">
-                        {b.description} ({b.task_count} tasks)
+                        {b.description} ({plural(b.task_count, "task")})
                       </p>
                     </div>
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-6 text-xs"
                       onClick={() => handleImportBuiltin(b.name)}
                     >
                       Import
@@ -190,56 +186,48 @@ export function DatasetPanel() {
             Loading datasets...
           </div>
         ) : datasets.length === 0 ? (
-          <div className="p-8 text-center text-sm text-muted-foreground">
-            <FileText className="h-8 w-8 mx-auto mb-2 opacity-40" />
-            No datasets yet. Create one or import a built-in dataset.
-          </div>
+          <EmptyState
+            icon={Database}
+            title="No datasets yet"
+            description="A dataset is a list of tasks with expected answers. Create one, or import a built-in dataset."
+            className="px-4"
+          />
         ) : (
-          <div className="divide-y">
+          <ul className="divide-y">
             {datasets.map((ds) => (
-              <div
+              <ListRow
                 key={ds.id}
-                className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/50 cursor-pointer group"
-                onClick={() => setSelectedDataset(ds)}
-              >
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium">{ds.name}</span>
-                    <Badge
-                      variant="outline"
-                      className="text-[10px] px-1.5 py-0"
-                    >
-                      {ds.source}
-                    </Badge>
-                    <Badge
-                      variant="secondary"
-                      className="text-[10px] px-1.5 py-0"
-                    >
-                      {ds.task_count} tasks
-                    </Badge>
-                  </div>
-                  {ds.description && (
-                    <p className="text-xs text-muted-foreground truncate mt-0.5">
-                      {ds.description}
-                    </p>
-                  )}
-                </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleDelete(ds.id);
-                  }}
-                >
-                  <Trash2 className="h-3 w-3" />
-                </Button>
-              </div>
+                title={ds.name}
+                onSelect={() => setSelectedDataset(ds)}
+                badges={<Badge variant="outline">{ds.source}</Badge>}
+                description={ds.description}
+                facts={<span>{plural(ds.task_count, "task")}</span>}
+                actions={
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-8"
+                    aria-label={`Delete ${ds.name}`}
+                    title="Delete"
+                    onClick={() => setPendingDelete(ds)}
+                  >
+                    <Trash2 />
+                  </Button>
+                }
+              />
             ))}
-          </div>
+          </ul>
         )}
       </div>
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => !open && setPendingDelete(null)}
+        title="Delete dataset?"
+        description={`This deletes "${pendingDelete?.name}" and its tasks. Past evaluation runs keep their results.`}
+        confirmLabel="Delete"
+        onConfirm={() => pendingDelete && handleDelete(pendingDelete.id)}
+      />
     </div>
   );
 }
@@ -285,41 +273,33 @@ function CreateDatasetForm({
     <div className="border-b bg-muted/30 px-4 py-3 space-y-2">
       <p className="text-xs font-medium">Create dataset</p>
       <div className="space-y-1.5">
-        <div>
-          <Label className="text-xs">Name</Label>
-          <Input
+        <Field label="Name">
+<Input
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="my-eval-dataset"
-            className="h-7 text-xs"
           />
-        </div>
-        <div>
-          <Label className="text-xs">Description</Label>
-          <Input
+</Field>
+        <Field label="Description">
+<Input
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Optional description"
-            className="h-7 text-xs"
           />
-        </div>
-        <div>
-          <Label className="text-xs">
-            Tasks (JSON array of {`{name, input, expected_output, category}`})
-          </Label>
-          <Textarea
+</Field>
+        <Field label={<>Tasks (JSON array of {`{name, input, expected_output, category}`})</>}>
+<Textarea
             value={tasksJson}
             onChange={(e) => setTasksJson(e.target.value)}
             rows={4}
             className="text-xs font-mono"
             placeholder='[{"name": "test", "input": "What is 2+2?", "expected_output": "4"}]'
           />
-        </div>
-        {error && <p className="text-xs text-destructive">{error}</p>}
+</Field>
+        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         <div className="flex gap-1">
           <Button
             size="sm"
-            className="h-7 text-xs"
             onClick={handleSubmit}
             disabled={submitting || !name.trim()}
           >
@@ -328,7 +308,6 @@ function CreateDatasetForm({
           <Button
             variant="ghost"
             size="sm"
-            className="h-7 text-xs"
             onClick={onCancel}
           >
             Cancel

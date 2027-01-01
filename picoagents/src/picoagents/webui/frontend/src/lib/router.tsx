@@ -7,7 +7,6 @@
 
 import {
   createContext,
-  useCallback,
   useContext,
   useSyncExternalStore,
 } from "react";
@@ -41,7 +40,16 @@ export function segments(path: string): string[] {
   return path
     .split("/")
     .filter(Boolean)
-    .map((s) => decodeURIComponent(s));
+    .map(decodeSegment);
+}
+
+/** A hand-edited URL can hold a stray "%"; show it as typed. */
+function decodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
 }
 
 const PathContext = createContext<string>("/");
@@ -59,16 +67,6 @@ interface LinkProps extends Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 
   to: string;
 }
 
-export function Link({ to, onClick, children, ...props }: LinkProps) {
-  const handleClick = useCallback(
-    (e: React.MouseEvent<HTMLAnchorElement>) => {
-      onClick?.(e);
-    },
-    [onClick]
-  );
-  return (
-    <a href={`#${to}`} onClick={handleClick} {...props}>
-      {children}
-    </a>
-  );
+export function Link({ to, ...props }: LinkProps) {
+  return <a href={`#${to}`} {...props} />;
 }
