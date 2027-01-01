@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **History** labels each run with the question it answered instead of the first question of the conversation.
 - **Losing the server** shows a banner, and the page recovers when the server is back.
 - **Small screens.** History, MCP and Evaluation pages no longer overlap at phone width.
+- **Microsoft Agent Framework examples.** The seven samples in `examples/frameworks/agent-framework` used the 2025 beta API and failed to import on current releases. They now run on `agent-framework` 1.x (tested with 1.29.0).
 
 ### Changed
 
