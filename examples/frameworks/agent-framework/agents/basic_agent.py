@@ -9,26 +9,26 @@ Microsoft's Agent Framework. The agent has weather and calculator tools.
 Run: python examples/frameworks/agent-framework/agents/basic_agent.py
 
 Prerequisites:
-    - pip install agent-framework[azure]
-    - Set AZURE_OPENAI_ENDPOINT and AZURE_OPENAI_CHAT_DEPLOYMENT_NAME
-    - Either set AZURE_OPENAI_API_KEY or run `az login` for Azure CLI auth
+    - pip install "agent-framework>=1.29,<2"
+    - Set AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY and AZURE_OPENAI_MODEL
+      (your deployment name)
 """
 
 import asyncio
 import os
 
-from agent_framework import ai_function
-from agent_framework.azure import AzureOpenAIChatClient
+from agent_framework import Agent, tool
+from agent_framework.openai import OpenAIChatCompletionClient
 
 
-# Define tools using @ai_function decorator (same pattern as PicoAgents)
-@ai_function
+# Define tools using @tool decorator (same pattern as PicoAgents)
+@tool
 def get_weather(location: str) -> str:
     """Get current weather for a given location."""
     return f"The weather in {location} is sunny, 75°F"
 
 
-@ai_function
+@tool
 def calculate(expression: str) -> str:
     """Perform basic mathematical calculations."""
     try:
@@ -43,19 +43,18 @@ async def main():
     print("=== Basic Agent Example (Agent Framework) ===\n")
 
     # Create Azure OpenAI client
-    # Reads from environment variables:
-    #   AZURE_OPENAI_ENDPOINT
-    #   AZURE_OPENAI_CHAT_DEPLOYMENT_NAME
-    #   AZURE_OPENAI_API_KEY (or uses Azure CLI auth)
-    client = AzureOpenAIChatClient(
-        deployment_name=os.environ.get(
-            "AZURE_OPENAI_CHAT_DEPLOYMENT_NAME", "gpt-4.1-mini"
-        ),
+    # Passing azure_endpoint selects Azure. The key is read from
+    # AZURE_OPENAI_API_KEY, or pass credential=AzureCliCredential()
+    # from azure.identity to use `az login` instead.
+    client = OpenAIChatCompletionClient(
+        model=os.environ.get("AZURE_OPENAI_MODEL", "gpt-4.1-mini"),
+        azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
     )
 
     # Create agent with tools
-    # In Agent Framework, we use client.create_agent() instead of Agent()
-    agent = client.create_agent(
+    # The model client is passed as client= (model_client= in PicoAgents)
+    agent = Agent(
+        client=client,
         name="basic_assistant",
         instructions=(
             "You are a helpful assistant with access to weather and "
@@ -80,7 +79,7 @@ async def main():
     stream_task = "What's the weather in Tokyo?"
     print(f"Task: {stream_task}\n")
 
-    async for update in agent.run_stream(stream_task):
+    async for update in agent.run(stream_task, stream=True):
         if update.text:
             print(update.text, end="", flush=True)
     print()  # Final newline

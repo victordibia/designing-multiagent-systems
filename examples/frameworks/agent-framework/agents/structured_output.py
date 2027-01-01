@@ -9,9 +9,9 @@ the model using Pydantic models in Agent Framework.
 Run: python examples/frameworks/agent-framework/agents/structured_output.py
 
 Prerequisites:
-    - pip install agent-framework[azure]
-    - Set AZURE_OPENAI_ENDPOINT and AZURE_OPENAI_CHAT_DEPLOYMENT_NAME
-    - Either set AZURE_OPENAI_API_KEY or run `az login` for Azure CLI auth
+    - pip install "agent-framework>=1.29,<2"
+    - Set AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY and AZURE_OPENAI_MODEL
+      (your deployment name)
 """
 
 import asyncio
@@ -20,8 +20,8 @@ from typing import List
 
 from pydantic import BaseModel, Field
 
-from agent_framework import ChatOptions
-from agent_framework.azure import AzureOpenAIChatClient
+from agent_framework import ChatOptions, Message
+from agent_framework.openai import OpenAIChatCompletionClient
 
 
 class PersonInfo(BaseModel):
@@ -38,10 +38,9 @@ async def main():
     print("=== Structured Output Example (Agent Framework) ===\n")
 
     # Create Azure client
-    client = AzureOpenAIChatClient(
-        deployment_name=os.environ.get(
-            "AZURE_OPENAI_CHAT_DEPLOYMENT_NAME", "gpt-4.1-mini"
-        ),
+    client = OpenAIChatCompletionClient(
+        model=os.environ.get("AZURE_OPENAI_MODEL", "gpt-4.1-mini"),
+        azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
     )
 
     # Create user message
@@ -55,8 +54,8 @@ async def main():
     # Call the model with structured output using ChatOptions
     # In Agent Framework, we use response_format instead of output_format
     result = await client.get_response(
-        messages=prompt,
-        chat_options=ChatOptions(
+        messages=[Message(role="user", contents=[prompt])],
+        options=ChatOptions(
             response_format=PersonInfo,
         ),
     )

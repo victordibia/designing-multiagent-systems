@@ -14,24 +14,24 @@ true round-robin, or WorkflowBuilder for more control.
 Run: python examples/frameworks/agent-framework/orchestration/round_robin.py
 
 Prerequisites:
-    - pip install agent-framework[azure]
-    - Set AZURE_OPENAI_ENDPOINT and AZURE_OPENAI_CHAT_DEPLOYMENT_NAME
-    - Either set AZURE_OPENAI_API_KEY or run `az login` for Azure CLI auth
+    - pip install "agent-framework>=1.29,<2"
+    - Set AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY and AZURE_OPENAI_MODEL
+      (your deployment name)
 """
 
 import asyncio
 import os
 
 from agent_framework import (
+    Agent,
     AgentExecutorRequest,
     AgentExecutorResponse,
-    AgentRunUpdateEvent,
+    AgentResponseUpdate,
     WorkflowBuilder,
     WorkflowContext,
-    WorkflowOutputEvent,
     executor,
 )
-from agent_framework.azure import AzureOpenAIChatClient
+from agent_framework.openai import OpenAIChatCompletionClient
 
 
 async def main():
@@ -39,19 +39,20 @@ async def main():
     print("=== Round-Robin Orchestration Example (Agent Framework) ===\n")
 
     # Create Azure client
-    client = AzureOpenAIChatClient(
-        deployment_name=os.environ.get(
-            "AZURE_OPENAI_CHAT_DEPLOYMENT_NAME", "gpt-4.1-mini"
-        ),
+    client = OpenAIChatCompletionClient(
+        model=os.environ.get("AZURE_OPENAI_MODEL", "gpt-4.1-mini"),
+        azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
     )
 
     # Create poet and critic agents
-    poet = client.create_agent(
+    poet = Agent(
+        client=client,
         name="poet",
         instructions="You are a haiku poet. Write or revise haikus based on feedback.",
     )
 
-    critic = client.create_agent(
+    critic = Agent(
+        client=client,
         name="critic",
         instructions=(
             "You are a haiku critic. Provide 2-3 specific, actionable suggestions "
@@ -98,11 +99,10 @@ async def main():
 
     # Build cyclic workflow: poet -> critic -> check -> (back to poet or exit)
     workflow = (
-        WorkflowBuilder()
+        WorkflowBuilder(start_executor=poet)
         .add_edge(poet, critic)
         .add_edge(critic, check_approval)
         .add_edge(check_approval, poet)  # Loop back
-        .set_start_executor(poet)
         .build()
     )
 
@@ -113,11 +113,13 @@ async def main():
     print("=" * 50)
 
     current_agent = None
-    async for event in workflow.run_stream(task):
-        if isinstance(event, WorkflowOutputEvent):
+    async for event in workflow.run(task, stream=True):
+        if event.type != "output":
+            continue
+        if isinstance(event.data, str):  # from check_approval
             print(f"\n{'=' * 50}")
             print(f"Result: {event.data}")
-        elif isinstance(event, AgentRunUpdateEvent):
+        elif isinstance(event.data, AgentResponseUpdate):
             # Print agent header when switching
             if current_agent != event.executor_id:
                 if current_agent is not None:
@@ -126,7 +128,7 @@ async def main():
                 current_agent = event.executor_id
 
             # Print streamed text
-            if event.data and event.data.text:
+            if event.data.text:
                 print(event.data.text, end="", flush=True)
 
     print()
