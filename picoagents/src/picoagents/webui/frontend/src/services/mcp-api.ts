@@ -2,6 +2,7 @@
  * API client for the MCP playground. Mirrors _mcp_router.py.
  */
 
+import { API_BASE_URL, serverFetch, toApiError } from "@/services/api";
 import type {
   AddServerPayload,
   McpCallResult,
@@ -15,11 +16,6 @@ import type {
   McpWireFrame,
 } from "@/types/mcp";
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL !== undefined
-    ? import.meta.env.VITE_API_BASE_URL
-    : "http://localhost:8080";
-
 class McpApiClient {
   private baseUrl: string;
 
@@ -28,19 +24,12 @@ class McpApiClient {
   }
 
   private async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-    const response = await fetch(`${this.baseUrl}${endpoint}`, {
+    const response = await serverFetch(`${this.baseUrl}${endpoint}`, {
       headers: { "Content-Type": "application/json", ...options.headers },
       ...options,
     });
     if (!response.ok) {
-      let detail = "";
-      try {
-        const body = await response.json();
-        detail = body.detail || JSON.stringify(body);
-      } catch {
-        detail = response.statusText;
-      }
-      throw new Error(detail);
+      throw await toApiError(response);
     }
     return response.json();
   }

@@ -22,12 +22,17 @@ const STATUS_MAP: Record<string, StatusKind> = {
   success: "success",
   connected: "success",
   passed: "success",
+  approved: "success",
   running: "info",
   in_progress: "info",
   pending: "neutral",
   disconnected: "neutral",
   cancelled: "warning",
   partial: "warning",
+  rejected: "warning",
+  "needs approval": "warning",
+  approval_needed: "warning",
+  max_iterations: "warning",
   failed: "error",
   error: "error",
 };
@@ -36,7 +41,7 @@ export function StatusBadge({ status, className }: { status: string; className?:
   const kind = STATUS_MAP[status.toLowerCase()] ?? "neutral";
   return (
     <Badge variant="outline" className={cn("text-xs font-medium", statusClass[kind], className)}>
-      {status}
+      {status.replaceAll("_", " ")}
     </Badge>
   );
 }

@@ -25,7 +25,7 @@ export default defineConfig({
   },
   // Ensure proper tree-shaking
   optimizeDeps: {
-    include: ["lucide-react", "@xyflow/react"],
+    include: ["lucide-react"],
   },
   // Enable aggressive tree-shaking
   esbuild: {

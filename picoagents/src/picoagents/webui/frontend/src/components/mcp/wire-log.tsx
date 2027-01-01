@@ -9,7 +9,8 @@
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronRight } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { JsonBlock } from "@/components/shared/json-block";
+import { cn, plural } from "@/lib/utils";
 import type { McpWireFrame } from "@/types/mcp";
 
 function frameLabel(frame: McpWireFrame): string {
@@ -31,7 +32,9 @@ function FrameRow({ frame }: { frame: McpWireFrame }) {
   return (
     <div className="border-b border-border/50 last:border-b-0">
       <button
-        className="w-full flex items-center gap-2 px-2 py-1.5 text-left hover:bg-muted/50 text-xs"
+        type="button"
+        aria-expanded={expanded}
+        className="w-full flex items-center gap-2 px-2 py-1.5 text-left text-xs outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         onClick={() => setExpanded(!expanded)}
       >
         {expanded ? (
@@ -57,9 +60,9 @@ function FrameRow({ frame }: { frame: McpWireFrame }) {
         )}
       </button>
       {expanded && (
-        <pre className="mx-2 mb-2 p-2 rounded bg-muted/60 text-[11px] leading-snug overflow-x-auto">
-          {JSON.stringify(frame.message, null, 2)}
-        </pre>
+        <div className="px-2 pb-2">
+          <JsonBlock value={frame.message} />
+        </div>
       )}
     </div>
   );
@@ -76,16 +79,16 @@ export function WireLog({ frames }: { frames: McpWireFrame[] }) {
   }
   return (
     <div className="border border-border rounded-md overflow-hidden">
-      <div className="flex items-center gap-3 px-2 py-1.5 bg-muted/40 border-b border-border text-[11px] text-muted-foreground">
+      <div className="flex items-center gap-3 px-2 py-1.5 bg-muted/40 border-b border-border text-xs text-muted-foreground">
         <span className="flex items-center gap-1">
           <ArrowUpRight className="h-3 w-3 text-info" /> client → server
         </span>
         <span className="flex items-center gap-1">
           <ArrowDownLeft className="h-3 w-3 text-success" /> server → client
         </span>
-        <span className="ml-auto">{frames.length} frames</span>
+        <span className="ml-auto">{plural(frames.length, "frame")}</span>
       </div>
-      <div className="max-h-[60vh] overflow-y-auto">
+      <div>
         {frames.map((frame, index) => (
           <FrameRow key={index} frame={frame} />
         ))}

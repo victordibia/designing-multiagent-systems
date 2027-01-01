@@ -4,10 +4,11 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { plural } from "@/lib/utils";
 import { evalApiClient } from "@/services/eval-api";
 import { Plus, Trash2, Edit2, Check, X } from "lucide-react";
 import type { Dataset, EvalTask } from "@/types/eval";
@@ -71,7 +72,6 @@ export function DatasetDetail({ datasetId, onUpdate }: DatasetDetailProps) {
     <div className="p-4 space-y-4">
       {/* Dataset info */}
       <div className="space-y-1">
-        <h3 className="text-base font-semibold">{dataset.name}</h3>
         {dataset.description && (
           <p className="text-sm text-muted-foreground">
             {dataset.description}
@@ -80,20 +80,19 @@ export function DatasetDetail({ datasetId, onUpdate }: DatasetDetailProps) {
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span>v{dataset.version}</span>
           <span>Source: {dataset.source}</span>
-          <span>{dataset.task_count} tasks</span>
+          <span>{plural(dataset.task_count, "task")}</span>
         </div>
       </div>
 
       {/* Tasks */}
       <div className="border rounded-lg">
         <div className="flex items-center px-3 py-2 border-b bg-muted/30">
-          <h4 className="text-xs font-medium text-muted-foreground flex-1">
+          <h3 className="text-xs font-medium text-muted-foreground flex-1">
             Tasks ({tasks.length})
-          </h4>
+          </h3>
           <Button
             variant="outline"
             size="sm"
-            className="h-6 text-xs"
             onClick={() => setShowAddTask(!showAddTask)}
           >
             <Plus className="h-3 w-3 mr-1" />
@@ -187,45 +186,40 @@ function TaskRow({
     return (
       <div className="space-y-2 bg-muted/20 px-4 py-3">
         <div className="grid grid-cols-2 gap-2">
-          <div>
-            <Label className="text-xs">Name</Label>
-            <Input
+          <Field label="Name">
+<Input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="h-7 text-xs"
+              className="h-8"
             />
-          </div>
-          <div>
-            <Label className="text-xs">Category</Label>
-            <Input
+</Field>
+          <Field label="Category">
+<Input
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="h-7 text-xs"
+              className="h-8"
             />
-          </div>
+</Field>
         </div>
-        <div>
-          <Label className="text-xs">Input</Label>
-          <Textarea
+        <Field label="Input">
+<Textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
             rows={2}
             className="text-xs"
           />
-        </div>
-        <div>
-          <Label className="text-xs">Expected Output</Label>
-          <Textarea
+</Field>
+        <Field label="Expected Output">
+<Textarea
             value={expectedOutput}
             onChange={(e) => setExpectedOutput(e.target.value)}
             rows={2}
             className="text-xs"
           />
-        </div>
+</Field>
         <div className="flex gap-1">
           <Button
             size="sm"
-            className="h-6 text-xs"
             onClick={handleSave}
             disabled={saving}
           >
@@ -235,7 +229,6 @@ function TaskRow({
           <Button
             variant="ghost"
             size="sm"
-            className="h-6 text-xs"
             onClick={onCancelEdit}
           >
             <X className="h-3 w-3 mr-1" />
@@ -247,11 +240,11 @@ function TaskRow({
   }
 
   return (
-    <div className="flex items-start gap-3 px-3 py-2 hover:bg-muted/30 group">
+    <div className="flex items-start gap-3 px-3 py-2 hover:bg-accent/60">
       <div className="flex-1 min-w-0 space-y-0.5">
         <div className="flex items-center gap-2">
           <span className="text-sm font-medium">{task.name || "Untitled"}</span>
-          <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+          <Badge variant="outline" >
             {task.category}
           </Badge>
         </div>
@@ -259,27 +252,31 @@ function TaskRow({
           {task.input}
         </p>
         {task.expected_output && (
-          <p className="text-xs text-green-600 dark:text-green-400 line-clamp-1">
+          <p className="text-xs text-success line-clamp-1">
             Expected: {task.expected_output}
           </p>
         )}
       </div>
-      <div className="flex gap-1 opacity-0 group-hover:opacity-100 shrink-0">
+      <div className="flex shrink-0">
         <Button
           variant="ghost"
-          size="sm"
-          className="h-6 w-6 p-0"
+          size="icon"
+          className="size-8"
+          aria-label={`Edit ${task.name || "task"}`}
+          title="Edit"
           onClick={onEdit}
         >
-          <Edit2 className="h-3 w-3" />
+          <Edit2 />
         </Button>
         <Button
           variant="ghost"
-          size="sm"
-          className="h-6 w-6 p-0"
+          size="icon"
+          className="size-8"
+          aria-label={`Delete ${task.name || "task"}`}
+          title="Delete"
           onClick={onDelete}
         >
-          <Trash2 className="h-3 w-3" />
+          <Trash2 />
         </Button>
       </div>
     </div>
@@ -322,48 +319,41 @@ function AddTaskForm({
   return (
     <div className="border-b bg-muted/20 px-4 py-3 space-y-2">
       <div className="grid grid-cols-2 gap-2">
-        <div>
-          <Label className="text-xs">Name</Label>
-          <Input
+        <Field label="Name">
+<Input
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Task name"
-            className="h-7 text-xs"
           />
-        </div>
-        <div>
-          <Label className="text-xs">Category</Label>
-          <Input
+</Field>
+        <Field label="Category">
+<Input
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="h-7 text-xs"
           />
-        </div>
+</Field>
       </div>
-      <div>
-        <Label className="text-xs">Input (prompt)</Label>
-        <Textarea
+      <Field label="Input (prompt)">
+<Textarea
           value={input}
           onChange={(e) => setInput(e.target.value)}
           rows={2}
           className="text-xs"
           placeholder="What should the agent do?"
         />
-      </div>
-      <div>
-        <Label className="text-xs">Expected Output (optional)</Label>
-        <Textarea
+</Field>
+      <Field label="Expected Output (optional)">
+<Textarea
           value={expectedOutput}
           onChange={(e) => setExpectedOutput(e.target.value)}
           rows={2}
           className="text-xs"
           placeholder="Expected response or output"
         />
-      </div>
+</Field>
       <div className="flex gap-1">
         <Button
           size="sm"
-          className="h-7 text-xs"
           onClick={handleSubmit}
           disabled={submitting || !input.trim()}
         >
@@ -372,7 +362,6 @@ function AddTaskForm({
         <Button
           variant="ghost"
           size="sm"
-          className="h-7 text-xs"
           onClick={onCancel}
         >
           Cancel

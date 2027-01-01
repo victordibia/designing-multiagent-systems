@@ -89,7 +89,8 @@ class WebUIServer:
             port: Port to run server on
             host: Host to bind server to
             enable_cors: Whether to enable CORS middleware
-            cors_origins: List of allowed CORS origins
+            cors_origins: Origins allowed to call the API from a browser.
+                Defaults to pages served from this machine; ``["*"]`` allows all.
         """
         self._server = PicoAgentsWebUIServer(
             entities_dir=entities_dir,

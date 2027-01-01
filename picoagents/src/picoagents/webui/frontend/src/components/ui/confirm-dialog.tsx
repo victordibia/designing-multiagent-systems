@@ -31,7 +31,7 @@ export function ConfirmDialog({
       </DialogHeader>
       {description && <p className="px-4 py-3 text-sm text-muted-foreground">{description}</p>}
       <DialogFooter>
-        <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+        <Button data-autofocus variant="outline" size="sm" onClick={() => onOpenChange(false)}>
           Cancel
         </Button>
         <Button

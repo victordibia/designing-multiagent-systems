@@ -13,6 +13,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { navigate } from "@/lib/router";
+import { plural } from "@/lib/utils";
 import type { AgentInfo, Entity, OrchestratorInfo, WorkflowInfo } from "@/types";
 
 interface EntityListViewProps {
@@ -100,7 +101,7 @@ function EntityCard({ entity, section }: { entity: Entity; section: string }) {
       <CardContent className="space-y-2 p-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="truncate font-medium">{entity.name || entity.id}</div>
+            <h2 className="truncate font-medium">{entity.name || entity.id}</h2>
             {entity.description && (
               <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">
                 {entity.description}
@@ -124,17 +125,17 @@ function EntityCard({ entity, section }: { entity: Entity; section: string }) {
           )}
           {entity.type === "orchestrator" && orchestrator.agents?.length > 0 && (
             <Badge variant="secondary" className="text-xs">
-              {orchestrator.agents.length} agents
+              {plural(orchestrator.agents.length, "agent")}
             </Badge>
           )}
           {entity.type === "workflow" && workflow.steps?.length > 0 && (
             <Badge variant="secondary" className="text-xs">
-              {workflow.steps.length} steps
+              {plural(workflow.steps.length, "step")}
             </Badge>
           )}
           {entity.tools?.length > 0 && (
             <Badge variant="secondary" className="text-xs">
-              <Wrench className="size-3" /> {entity.tools.length} tools
+              <Wrench className="size-3" /> {plural(entity.tools.length, "tool")}
             </Badge>
           )}
           <Badge variant="outline" className="text-xs">

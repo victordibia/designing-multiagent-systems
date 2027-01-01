@@ -1,12 +1,11 @@
 /**
- * Dialog - modal dialog with portal, ESC handling, scroll lock, and ARIA.
+ * Dialog - modal built on the browser's <dialog> element, which keeps focus
+ * inside, closes on Escape and makes the page behind it inert.
  *
- * Dependency-free implementation following the shadcn Dialog structure:
- * Dialog > DialogContent (sized) > DialogHeader/DialogTitle + body.
+ * Dialog > DialogHeader/DialogTitle + DialogContent + DialogFooter.
  */
 
-import { useEffect, useRef } from "react";
-import { createPortal } from "react-dom";
+import { createContext, useContext, useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
@@ -25,49 +24,45 @@ const sizeClass = {
   xl: "max-w-5xl",
 };
 
+const TitleIdContext = createContext<string | undefined>(undefined);
+
 export function Dialog({ open, onOpenChange, children, size = "md" }: DialogProps) {
-  const previousFocus = useRef<HTMLElement | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
 
   useEffect(() => {
     if (!open) return;
-    previousFocus.current = document.activeElement as HTMLElement | null;
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onOpenChange(false);
-    };
-    document.addEventListener("keydown", onKeyDown);
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = previousOverflow;
-      previousFocus.current?.focus?.();
-    };
-  }, [open, onOpenChange]);
+    const opener = document.activeElement as HTMLElement | null;
+    dialogRef.current?.showModal();
+    // Mark the control to start on; otherwise the browser picks the first one.
+    dialogRef.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    return () => opener?.focus();
+  }, [open]);
 
   if (!open) return null;
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      onClick={() => onOpenChange(false)}
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault(); // React removes the element; see `open`
+        onOpenChange(false);
+      }}
+      onClick={(event) => {
+        // The panel fills the dialog, so a click on the dialog itself is a
+        // click on the backdrop.
+        if (event.target === event.currentTarget) onOpenChange(false);
+      }}
+      className={cn(
+        "m-auto w-[calc(100%-2rem)] rounded-lg border bg-card p-0 text-card-foreground shadow-2xl backdrop:bg-black/60",
+        sizeClass[size]
+      )}
     >
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
-      <div
-        role="dialog"
-        aria-modal="true"
-        className={cn(
-          "relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border bg-card shadow-2xl",
-          sizeClass[size]
-        )}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {children}
-      </div>
-    </div>,
-    document.body
+      <TitleIdContext.Provider value={titleId}>
+        <div className="flex max-h-[90dvh] flex-col overflow-hidden">{children}</div>
+      </TitleIdContext.Provider>
+    </dialog>
   );
 }
 
@@ -100,7 +95,12 @@ export function DialogHeader({ children, onClose, className }: DialogHeaderProps
 }
 
 export function DialogTitle({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <h2 className={cn("text-sm font-semibold", className)}>{children}</h2>;
+  const id = useContext(TitleIdContext);
+  return (
+    <h2 id={id} className={cn("text-sm font-semibold", className)}>
+      {children}
+    </h2>
+  );
 }
 
 export function DialogFooter({ children, className }: { children: React.ReactNode; className?: string }) {

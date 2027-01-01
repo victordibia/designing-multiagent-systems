@@ -57,13 +57,13 @@
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted-foreground: oklch(0.5 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: oklch(0.53 0.215 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --ring: oklch(0.6 0 0);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -76,10 +76,10 @@
   --sidebar-accent: oklch(0.97 0 0);
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-  --success: oklch(0.627 0.17 149.2);
-  --warning: oklch(0.769 0.155 70.1);
-  --info: oklch(0.623 0.188 259.8);
+  --sidebar-ring: oklch(0.6 0 0);
+  --success: oklch(0.5 0.13 149.2);
+  --warning: oklch(0.53 0.12 60);
+  --info: oklch(0.52 0.19 259.8);
 }
 
 .dark {
@@ -128,29 +128,12 @@
   }
 }
 
-/* Mermaid diagram styles removed - visualization coming soon */
-
-/* Style workflow completion/error states */
-.workflow-chat-view .border-green-200 {
-  @apply border-emerald-200;
-}
-
-.workflow-chat-view .bg-green-50 {
-  @apply bg-emerald-50;
-}
-
-.workflow-chat-view .bg-green-100 {
-  @apply bg-emerald-100;
-}
-
-.workflow-chat-view .text-green-600 {
-  @apply text-emerald-600;
-}
-
-.workflow-chat-view .text-green-700 {
-  @apply text-emerald-700;
-}
-
-.workflow-chat-view .text-green-800 {
-  @apply text-emerald-800;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

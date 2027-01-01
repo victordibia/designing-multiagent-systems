@@ -2,8 +2,8 @@
  * McpView - the MCP playground.
  *
  * Server selection lives in the app sidebar (routed /mcp/:serverId); this
- * view renders the selected server's tabs (Overview, Tools, Wire, Tasks,
- * SDK Matrix) and live MRTR input prompts fed by the playground SSE stream.
+ * view renders the selected server's tabs (Overview, Tools, Wire, Tasks) and
+ * live MRTR input prompts fed by the playground SSE stream.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -26,6 +26,7 @@ import { JsonBlock } from "@/components/shared/json-block";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { navigate } from "@/lib/router";
+import { cn, plural } from "@/lib/utils";
 import { mcpApiClient } from "@/services/mcp-api";
 import { AddServerDialog } from "./add-server-dialog";
 import { InputBanner } from "./input-banner";
@@ -174,6 +175,11 @@ export function McpView({
     []
   );
 
+  const handleAdded = (serverId: string) => {
+    onServersChanged();
+    navigate(`/mcp/${encodeURIComponent(serverId)}`);
+  };
+
   // ---- index page (no server selected) ----
   if (!selected) {
     return (
@@ -225,7 +231,7 @@ export function McpView({
                   </div>
                   {server.status === "connected" && (
                     <span className="shrink-0 text-xs text-muted-foreground">
-                      {server.tool_count} tools
+                      {plural(server.tool_count, "tool")}
                     </span>
                   )}
                   <ChevronRight className="size-4 shrink-0 text-muted-foreground/40" />
@@ -247,7 +253,7 @@ export function McpView({
         <AddServerDialog
           open={addOpen}
           onOpenChange={setAddOpen}
-          onAdded={onServersChanged}
+          onAdded={handleAdded}
         />
       </div>
     );
@@ -331,6 +337,7 @@ export function McpView({
           ) : (
             <>
               <SegmentedControl
+                label="Server section"
                 value={tab}
                 onValueChange={setTab}
                 options={[
@@ -403,16 +410,17 @@ export function McpView({
                 />
               )}
               {tab === "tools" && tools.length > 0 && (
-                <div className="flex max-w-5xl gap-4">
-                  <div className="w-48 shrink-0 space-y-0.5">
+                <div className="flex max-w-5xl flex-col gap-4 md:flex-row">
+                  <div className="shrink-0 space-y-0.5 md:w-48">
                     {tools.map((tool) => (
                       <button
                         key={tool.name}
-                        className={
-                          selectedTool?.name === tool.name
-                            ? "w-full truncate rounded-md bg-muted px-2 py-1.5 text-left font-mono text-xs font-medium"
-                            : "w-full truncate rounded-md px-2 py-1.5 text-left font-mono text-xs hover:bg-muted/50"
-                        }
+                        type="button"
+                        aria-pressed={selectedTool?.name === tool.name}
+                        className={cn(
+                          "w-full truncate rounded-md px-2 py-1.5 text-left font-mono text-xs outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring",
+                          selectedTool?.name === tool.name && "bg-muted font-medium"
+                        )}
                         onClick={() => setSelectedTool(tool)}
                       >
                         {tool.name}
@@ -435,7 +443,8 @@ export function McpView({
                     work: tasks/get polling, tasks/update). The Python SDK ships the wire
                     types (GetTaskRequest, CancelTaskRequest, CreateTaskResult, ...) but
                     the client runtime is still an open upstream PR. This tab activates
-                    when it lands - see the SDK Matrix for current status.
+                    when it lands. "Spec support in this environment" on the MCP Playground page
+                    shows the current status.
                   </AlertDescription>
                 </Alert>
               )}
@@ -444,7 +453,7 @@ export function McpView({
         </div>
       </div>
 
-      <AddServerDialog open={addOpen} onOpenChange={setAddOpen} onAdded={onServersChanged} />
+      <AddServerDialog open={addOpen} onOpenChange={setAddOpen} onAdded={handleAdded} />
       <ConfirmDialog
         open={confirmRemove}
         onOpenChange={setConfirmRemove}
