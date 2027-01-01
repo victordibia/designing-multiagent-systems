@@ -21,6 +21,7 @@ import asyncio
 import json
 import os
 import sys
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
@@ -362,6 +363,7 @@ Generate:
             "api key",
             "authentication",
             "credential",
+            "deployment",
             "rate limit",
             "timeout",
             "connection",
@@ -411,7 +413,14 @@ def merge_samples(existing: list[dict], new: list[dict]) -> list[dict]:
     Entries whose file is no longer in the repo are dropped.
     """
     existing_map = {s["file_path"]: s for s in existing}
-    return [existing_map.get(s["file_path"], s) for s in new]
+    merged = [existing_map.get(s["file_path"], s) for s in new]
+
+    # fetch_sample looks samples up by name, so repeated names (main, Program) become the path
+    counts = Counter(s["name"] for s in merged)
+    for sample in merged:
+        if counts[sample["name"]] > 1:
+            sample["name"] = sample["file_path"]
+    return merged
 
 
 async def process_sample_async(sample: dict, repo_root: Path) -> dict:

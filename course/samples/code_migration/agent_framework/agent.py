@@ -10,8 +10,8 @@ Prerequisites:
       (your deployment name)
     - DevUI prints an access token at startup; paste it into the page when asked
 
-The index.json in this folder lists the October 2025 samples, which have since moved
-upstream, so fetch_sample cannot download them. Run indexer.py to rebuild the index.
+The index.json in this folder lists the upstream samples as of December 31, 2026.
+If fetch_sample returns a 404, run indexer.py to refresh it.
 """
 
 import json
