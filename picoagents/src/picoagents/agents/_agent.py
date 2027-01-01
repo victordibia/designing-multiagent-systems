@@ -677,6 +677,8 @@ class Agent(Component[AgentConfig], BaseAgent):
                     )
                     yield error_message
                     messages_yielded.append(error_message)
+                    working_context.add_message(error_message)
+                    llm_finish_reason = "error"
                     break
 
             # Emit task completion event
@@ -772,6 +774,7 @@ class Agent(Component[AgentConfig], BaseAgent):
             )
             yield error_message
             messages_yielded.append(error_message)
+            working_context.add_message(error_message)
 
             # Yield final AgentResponse even for errors
             duration_ms = int((time.time() - start_time) * 1000)

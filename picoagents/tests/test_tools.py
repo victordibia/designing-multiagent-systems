@@ -597,3 +597,18 @@ def test_web_fetch_tool_content_length_limit():
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+async def test_python_repl_runs_in_its_workspace(tmp_path):
+    from pathlib import Path
+
+    from picoagents.tools import create_coding_tools
+
+    tools = {t.name: t for t in create_coding_tools(workspace=tmp_path)}
+    before = Path.cwd()
+    (tmp_path / "data.txt").write_text("42")
+
+    result = await tools["python_repl"].execute({"code": "print(open('data.txt').read())"})
+    assert result.result.strip() == "42"
+    await tools["python_repl"].execute({"code": "raise ValueError"})
+    assert Path.cwd() == before

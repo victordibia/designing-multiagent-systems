@@ -10,10 +10,19 @@ https://www.anthropic.com/news/context-management
 """
 
 import asyncio
+import os
 
 from picoagents import Agent, AgentContext
 from picoagents.llm import AzureOpenAIChatCompletionClient
 from picoagents.tools import MemoryTool
+
+
+def make_client() -> AzureOpenAIChatCompletionClient:
+    return AzureOpenAIChatCompletionClient(
+        azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
+        azure_deployment=os.environ.get("AZURE_OPENAI_DEPLOYMENT", "gpt-4.1-mini"),
+        api_key=os.environ["AZURE_OPENAI_API_KEY"],
+    )
 
 
 async def demo_code_review_with_memory():
@@ -24,7 +33,7 @@ async def demo_code_review_with_memory():
     Session 2: Agent reviews similar code, applies learned pattern
     """
     # Initialize model client
-    client = AzureOpenAIChatCompletionClient(model="gpt-4.1-mini")
+    client = make_client()
 
     # Create memory tool
     memory = MemoryTool(base_path="./demo_memory")
@@ -137,7 +146,7 @@ async def demo_memory_operations():
     print("=" * 60)
     print()
 
-    client = AzureOpenAIChatCompletionClient(model="gpt-4.1-mini")
+    client = make_client()
     memory = MemoryTool(base_path="./demo_memory_ops")
 
     agent = Agent(
@@ -184,7 +193,7 @@ async def demo_memory_organization():
     print("=" * 60)
     print()
 
-    client = AzureOpenAIChatCompletionClient(model="gpt-4.1-mini")
+    client = make_client()
     memory = MemoryTool(base_path="./demo_memory_org")
 
     agent = Agent(

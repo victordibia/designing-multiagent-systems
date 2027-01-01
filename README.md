@@ -121,7 +121,7 @@ def get_weather(location: str) -> str:
 agent = Agent(
     name="assistant",
     instructions="You are helpful. Use tools when appropriate.",
-    model_client=OpenAIChatCompletionClient(model="gpt-4.1-mini"),
+    model_client=OpenAIChatCompletionClient(model="gpt-6-luna"),
     tools=[get_weather]
 )
 
@@ -149,7 +149,7 @@ PicoAgents supports multiple LLM providers through a unified interface. Each pro
 ```python
 # OpenAI (default)
 from picoagents import OpenAIChatCompletionClient
-client = OpenAIChatCompletionClient(model="gpt-4.1-mini")
+client = OpenAIChatCompletionClient(model="gpt-6-luna")
 
 # Anthropic
 from picoagents import AnthropicChatCompletionClient

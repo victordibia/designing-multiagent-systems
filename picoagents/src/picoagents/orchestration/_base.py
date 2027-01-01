@@ -315,6 +315,14 @@ class BaseOrchestrator(ComponentBase[BaseModel], ABC):
                 if stop_message:
                     break
 
+                # 6. Stop if the pattern itself has nothing left to do
+                completion_reason = self.get_completion_reason()
+                if completion_reason:
+                    stop_message = StopMessage(
+                        content=completion_reason, source="Completion"
+                    )
+                    break
+
                 self.iteration_count += 1
 
             # Handle max iterations reached
@@ -439,6 +447,14 @@ class BaseOrchestrator(ComponentBase[BaseModel], ABC):
         else:
             # If we sent str/UserMessage, agent returns [UserMessage, ...new messages]
             return agent_messages[1:] if len(agent_messages) > 1 else []
+
+    def get_completion_reason(self) -> Optional[str]:
+        """Why the pattern has finished its work, or None to keep going.
+
+        Patterns with a natural end (such as a plan) override this. Others run
+        until a termination condition or max_iterations stops them.
+        """
+        return None
 
     def _reset_for_run(self) -> None:
         """Reset orchestrator state for new run."""

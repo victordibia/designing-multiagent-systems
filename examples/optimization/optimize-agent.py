@@ -28,13 +28,12 @@ from picoagents.optim import InstructionTunable, OptimizationSpec, ReflectiveOpt
 SEED_PROMPT = "You are a customer support agent. Help the customer."
 
 
-def make_client(temperature: float = 0.0) -> AzureOpenAIChatCompletionClient:
+def make_client() -> AzureOpenAIChatCompletionClient:
     return AzureOpenAIChatCompletionClient(
         azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
         azure_deployment=os.environ.get("AZURE_OPENAI_DEPLOYMENT", "gpt-4o-mini"),
         api_key=os.environ["AZURE_OPENAI_API_KEY"],
         api_version=os.environ.get("AZURE_OPENAI_API_VERSION", "2024-10-21"),
-        temperature=temperature,
     )
 
 
@@ -43,8 +42,8 @@ async def main(mode: str = "quick") -> None:
     budget = 20 if quick else 120
 
     # The agent under test, and the model that will reflect on its failures.
-    client = make_client(0.0)
-    reflector = make_client(0.8)  # some diversity in proposals
+    client = make_client()
+    reflector = make_client()
 
     # Tasks the agent must handle. House rules live in each task's rubric, so the
     # agent cannot know them up front - it has to learn them from feedback.

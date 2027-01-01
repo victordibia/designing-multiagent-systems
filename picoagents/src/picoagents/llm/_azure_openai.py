@@ -34,6 +34,7 @@ from .._component_config import Component
 from ..messages import AssistantMessage, Message, ToolCallRequest
 from ..types import ChatCompletionChunk, ChatCompletionResult, Usage
 from ._openai_pricing import estimate_cost
+from ._openai_reasoning import allow_tools
 from ._base import (
     AuthenticationError,
     BaseChatCompletionClient,
@@ -70,7 +71,7 @@ class AzureOpenAIChatCompletionClient(
 
     def __init__(
         self,
-        model: str = "gpt-6-luna",
+        model: Optional[str] = None,
         azure_endpoint: Optional[str] = None,
         api_key: Optional[str] = None,
         api_version: str = "2024-10-21",
@@ -82,7 +83,8 @@ class AzureOpenAIChatCompletionClient(
         Initialize Azure OpenAI client.
 
         Args:
-            model: Azure OpenAI model name (e.g., "gpt-4o-mini", "gpt-4o")
+            model: Model behind the deployment (e.g., "gpt-6-luna"). Defaults to the
+                deployment name, or to "gpt-6-luna" if neither is given.
             azure_endpoint: Azure OpenAI endpoint URL (e.g., "https://your-resource.openai.azure.com/")
             api_key: Azure OpenAI API key (will use AZURE_OPENAI_API_KEY env var if not provided)
             api_version: Azure OpenAI API version (default: "2024-10-21")
@@ -90,10 +92,15 @@ class AzureOpenAIChatCompletionClient(
             temperature: Default temperature for completions (passed on each request)
             **kwargs: Additional Azure OpenAI client configuration
         """
+        model = model or azure_deployment or "gpt-6-luna"
         super().__init__(model, api_key, **kwargs)
 
         # Use deployment name if provided, otherwise use model name
         self.azure_deployment = azure_deployment or model
+        # A deployment named after an OpenAI model says what it runs; trust that first.
+        self._model_id = (
+            self.azure_deployment if self.azure_deployment.startswith("gpt-") else model
+        )
         self.azure_endpoint = azure_endpoint
         self.api_version = api_version
         self.temperature = temperature
@@ -149,6 +156,7 @@ class AzureOpenAIChatCompletionClient(
             if tools:
                 request_params["tools"] = tools
                 request_params["tool_choice"] = "auto"
+                allow_tools(request_params, self._model_id)
 
             # Add structured output if requested
             if output_format:
@@ -308,6 +316,7 @@ class AzureOpenAIChatCompletionClient(
             if tools:
                 request_params["tools"] = tools
                 request_params["tool_choice"] = "auto"
+                allow_tools(request_params, self._model_id)
 
             # Make streaming API call
             stream = await self.client.chat.completions.create(**request_params)

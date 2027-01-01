@@ -105,6 +105,7 @@ class PlanBasedOrchestrator(Component[PlanBasedOrchestratorConfig], BaseOrchestr
         self.current_step_index = 0
         self.current_step_retry_count = 0
         self.initial_task: Optional[str] = None
+        self._sent_context: List[Message] = []
 
         # Runtime tracking (not part of plan) - orchestrator state only
         self.step_attempts: Dict[
@@ -129,8 +130,7 @@ class PlanBasedOrchestrator(Component[PlanBasedOrchestratorConfig], BaseOrchestr
 
         # Check if we've completed all steps
         if self.current_step_index >= len(self.execution_plan.steps):
-            # All steps completed - return fallback agent
-            # BaseOrchestrator will handle termination through termination conditions
+            # Only reached if the plan has no steps; get_completion_reason ends the run
             return self.agents[0]
 
         current_step = self.execution_plan.steps[self.current_step_index]
@@ -143,7 +143,8 @@ class PlanBasedOrchestrator(Component[PlanBasedOrchestratorConfig], BaseOrchestr
         if not self.execution_plan or self.current_step_index >= len(
             self.execution_plan.steps
         ):
-            return self.shared_messages.copy()
+            self._sent_context = self.shared_messages.copy()
+            return self._sent_context
 
         current_step = self.execution_plan.steps[self.current_step_index]
 
@@ -155,16 +156,13 @@ class PlanBasedOrchestrator(Component[PlanBasedOrchestratorConfig], BaseOrchestr
             content=self._format_step_task(current_step), source="plan_orchestrator"
         )
         context.append(step_message)
+        self._sent_context = context
 
         return context
 
     async def update_shared_state(self, result: AgentResponse) -> None:
         """Update state and evaluate step progress for retry logic."""
-        # Extract new messages from agent response (excluding UserMessage context)
-        new_messages = [
-            msg for msg in result.messages if not isinstance(msg, UserMessage)
-        ]
-        self.shared_messages.extend(new_messages)
+        self.shared_messages.extend(self._new_messages(result))
 
         if not self.execution_plan or self.current_step_index >= len(
             self.execution_plan.steps
@@ -198,6 +196,23 @@ class PlanBasedOrchestrator(Component[PlanBasedOrchestratorConfig], BaseOrchestr
                 # Max retries exceeded - move on to next step or let termination handle it
                 self.current_step_index += 1
                 self.current_step_retry_count = 0
+
+    def _new_messages(self, result: AgentResponse) -> List[Message]:
+        """What the agent added, without the context it was sent."""
+        sent = {id(msg) for msg in self._sent_context}
+        return [
+            msg
+            for msg in result.messages
+            if id(msg) not in sent and not isinstance(msg, UserMessage)
+        ]
+
+    def get_completion_reason(self) -> Optional[str]:
+        """The run is done once every step has completed or used up its retries."""
+        if self.execution_plan and self.current_step_index >= len(
+            self.execution_plan.steps
+        ):
+            return "All plan steps processed"
+        return None
 
     async def create_plan(self, task: str) -> ExecutionPlan:
         """Create execution plan using LLM with structured output."""
@@ -260,8 +275,8 @@ The plans need not be too long - if only 2 or 3 steps are needed, that's perfect
         """Evaluate if step was completed successfully using LLM with structured output."""
         # Extract agent's output for evaluation
         agent_output = ""
-        for msg in result.messages:
-            if hasattr(msg, "content") and not isinstance(msg, UserMessage):
+        for msg in self._new_messages(result):
+            if hasattr(msg, "content"):
                 agent_output += f"{msg.content}\n"
 
         if not agent_output.strip():
@@ -398,6 +413,10 @@ Consider the step successful if the agent made meaningful progress toward the st
         """Create enhanced instructions for retry attempts."""
         instructions = f"Previous attempt failed: {progress_eval.failure_reason or 'Unknown reason'}\n"
 
+        if progress_eval.suggested_improvements:
+            suggestions = "; ".join(progress_eval.suggested_improvements)
+            instructions += f"Suggested improvements: {suggestions}\n"
+
         # Add context about previous attempts
         attempt_count = len(self.step_attempts.get(self.current_step_index, []))
         if attempt_count > 0:
@@ -434,6 +453,7 @@ Consider the step successful if the agent made meaningful progress toward the st
         self.current_step_index = 0
         self.current_step_retry_count = 0
         self.initial_task = None
+        self._sent_context = []
         self.step_attempts = {}
         self.step_results = {}
         self.retry_instructions = {}

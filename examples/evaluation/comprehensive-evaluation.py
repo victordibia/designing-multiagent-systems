@@ -64,7 +64,7 @@ if RESEARCH_TOOLS_AVAILABLE:
     from picoagents.tools._research_tools import GoogleSearchTool
 else:
     GoogleSearchTool = None
-from picoagents.types import EvalTask
+from picoagents.types import Task
 
 
 
@@ -74,20 +74,20 @@ from picoagents.types import EvalTask
 # ============================================================================
 
 
-def create_quick_tasks() -> List[EvalTask]:
+def create_quick_tasks() -> List[Task]:
     """Minimal task set for quick testing (one from each category)."""
     return [
-        EvalTask(
+        Task(
             name="Math-Simple",
             input="If a train travels 240 miles in 3 hours, what is its average speed?",
             expected_output="80 miles per hour",
         ),
-        EvalTask(
+        Task(
             name="Calculator",
             input="Calculate: (12 * 8) + (144 / 12)",
             expected_output="108",
         ),
-        EvalTask(
+        Task(
             name="Logic-Puzzle",
             input="Three people have different jobs: doctor, teacher, lawyer. Alice is not a doctor. Bob is not a teacher. Carol is not a lawyer. What is each person's job?",
             expected_output="Two valid complete assignments exist: (1) Alice=teacher, Bob=lawyer, Carol=doctor OR (2) Alice=lawyer, Bob=doctor, Carol=teacher. Providing either or both is acceptable.",
@@ -95,7 +95,7 @@ def create_quick_tasks() -> List[EvalTask]:
     ]
 
 
-def create_mini_tasks() -> Dict[str, List[EvalTask]]:
+def create_mini_tasks() -> Dict[str, List[Task]]:
     """Mini comprehensive test - 1 task from each suite for fast iteration."""
     return {
         "Simple-Reasoning": [create_simple_reasoning_tasks()[0]],  # Just math
@@ -105,20 +105,20 @@ def create_mini_tasks() -> Dict[str, List[EvalTask]]:
     }
 
 
-def create_simple_reasoning_tasks() -> List[EvalTask]:
+def create_simple_reasoning_tasks() -> List[Task]:
     """Tasks that test basic reasoning without tools."""
     return [
-        EvalTask(
+        Task(
             name="Math Word Problem",
             input="If a train travels 240 miles in 3 hours, and then 180 miles in 2 hours, what is its average speed for the entire journey?",
             expected_output="The average speed is 84 miles per hour (420 total miles divided by 5 total hours).",
         ),
-        EvalTask(
+        Task(
             name="Logic Puzzle",
             input="Three people - Alice, Bob, and Carol - have different professions: doctor, lawyer, teacher. Alice is not a doctor. Bob is not a lawyer. Carol is not a teacher. Who has which profession?",
             expected_output="Alice is a lawyer, Bob is a teacher, Carol is a doctor.",
         ),
-        EvalTask(
+        Task(
             name="Reading Comprehension",
             input="The Eiffel Tower was completed in 1889 for the World's Fair. It was initially criticized but became Paris's most iconic landmark. How many years ago was it built? (Use 2024 as current year)",
             expected_output="135 years ago (2024 - 1889 = 135)",
@@ -126,10 +126,10 @@ def create_simple_reasoning_tasks() -> List[EvalTask]:
     ]
 
 
-def create_tool_heavy_tasks() -> List[EvalTask]:
+def create_tool_heavy_tasks() -> List[Task]:
     """Tasks that require tool composition and web research."""
     return [
-        EvalTask(
+        Task(
             name="Podcast Research",
             input="""Did Andrej Karpathy have a podcast interview with Dwarkesh Patel
             where he discussed Eureka Labs? If so, what did he say was the primary
@@ -141,7 +141,7 @@ def create_tool_heavy_tasks() -> List[EvalTask]:
             surpassing what is possible with a series of recorded lessons alone. Their first product is
             an AI course titled LLM101n, aimed at teaching students how to develop AI models.""",
         ),
-        EvalTask(
+        Task(
             name="Tech Event Research",
             input="""What were the key announcements from OpenAI's most recent DevDay
             conference? Include the date of the event and list at least 3 major
@@ -151,7 +151,7 @@ def create_tool_heavy_tasks() -> List[EvalTask]:
             voice applications, (2) Vision Fine-Tuning allowing GPT-4o fine-tuning with images, and
             (3) Model Distillation and Prompt Caching for cost reduction and improved performance.""",
         ),
-        EvalTask(
+        Task(
             name="Academic Paper Search",
             input="""Find a recent paper (2024 or 2025) on arXiv about 'multi-agent reinforcement learning'.
             What is the title, authors, and main contribution of one of the top recent results?
@@ -166,10 +166,10 @@ def create_tool_heavy_tasks() -> List[EvalTask]:
     ]
 
 
-def create_planning_tasks() -> List[EvalTask]:
+def create_planning_tasks() -> List[Task]:
     """Tasks requiring decomposition and multi-step planning."""
     return [
-        EvalTask(
+        Task(
             name="Multi-Constraint Itinerary",
             input="""Plan a 3-day weekend trip to San Francisco for 2 people with these constraints:
             - Budget: $1500 total
@@ -179,7 +179,7 @@ def create_planning_tasks() -> List[EvalTask]:
             Provide: day-by-day itinerary, budget breakdown, transportation details.""",
             expected_output="Complete itinerary with timing, costs, and logistics",
         ),
-        EvalTask(
+        Task(
             name="Resource Allocation",
             input="""You have 10 hours to prepare for three exams: Math (40% of grade), History (30% of grade), Science (30% of grade).
             Your current scores: Math 70%, History 85%, Science 75%.
@@ -190,10 +190,10 @@ def create_planning_tasks() -> List[EvalTask]:
     ]
 
 
-def create_verification_tasks() -> List[EvalTask]:
+def create_verification_tasks() -> List[Task]:
     """Tasks where critique/review adds significant value."""
     return [
-        EvalTask(
+        Task(
             name="Fact Checking",
             input="""Verify these claims:
             1. "The human brain uses 20% of the body's energy despite being only 2% of body weight"
@@ -203,7 +203,7 @@ def create_verification_tasks() -> List[EvalTask]:
             For each, state if true/false and provide brief explanation.""",
             expected_output="Claim-by-claim analysis: 1=True, 2=False (myth), 3=False (myth), with explanations",
         ),
-        EvalTask(
+        Task(
             name="Argument Analysis",
             input="""Analyze this argument for logical fallacies:
             "We should ban all social media because my teenager spends too much time on it.
@@ -697,7 +697,7 @@ IMPORTANT - Multi-Agent Evaluation Guidelines:
 
     # Use LLM judge only - FuzzyMatch penalizes verbose but correct multi-agent responses
     # The LLM judge with custom instructions already evaluates accuracy appropriately
-    runner = EvalRunner(judge=llm_judge, parallel=False)
+    runner = EvalRunner(judge=llm_judge)
 
     # Run evaluations
     print("\n🔬 Running evaluations...")

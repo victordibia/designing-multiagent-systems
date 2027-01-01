@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Tools failed on the default model.** `gpt-6-luna` rejects tools on Chat Completions unless `reasoning_effort` is `none`, and the clients never sent it. Both the OpenAI and Azure clients now send `none` when a request has tools and the model requires it (`gpt-6-luna`, `gpt-6-sol`, `gpt-6.1-terra`). A `reasoning_effort` you pass is left alone.
+- **`PlanBasedOrchestrator` kept going after its plan and grew without limit.** Each turn it saved the history it had sent as if the agent had just written it, so the prompt roughly doubled, and nothing stopped the run once every step was done. It now keeps only new messages, judges each step on that agent's output alone, and stops when the plan is finished. Retries also receive the evaluator's suggested improvements.
+- **Failed model calls looked like success.** When the API refused a request, `agent.run()` returned `finish_reason="stop"` and the error was missing from `response.messages`. It now returns `finish_reason="error"` with the error as the last message.
+- **`PythonREPLTool` ignored its `workspace`.** Code now runs in the workspace folder, so it can open files the agent wrote there.
+- **The Azure client assumed `gpt-6-luna` when only `azure_deployment` was given.** `model` now defaults to the deployment name.
+- **Examples.** The memory examples pass the Azure endpoint, the evaluation examples use the current `EvalRunner` arguments and the `Task`/`RunTrajectory` names, and the optimization example no longer sends `temperature`, which reasoning models reject. Examples on the OpenAI client use `gpt-6-luna`.
 - **WebUI runs never reached the History page.** The web interface streamed agent and orchestrator runs without saving them, so History and the Overview's recent activity stayed empty however much you ran. The execution engine now saves every completed run through the persistence store, the same way `persist=True` does for `run()`.
 - **WebUI run timestamps were hours off.** `AgentResponse.timestamp` is naive local time, and the store stamped it as UTC, so a run made a minute ago showed as "8h ago" west of Greenwich. Naive timestamps are now read as local time and converted.
 - **History detail showed "No messages" for agent runs.** The page read `response.messages`, which only orchestrator runs have; agent runs keep theirs in `response.context.messages`. Both are read.
@@ -26,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `AgentConfig` and the WebUI evaluation judge default to `gpt-6-luna` instead of `gpt-4o-mini`, which shuts down 2027-01-14.
 - **Default models.** OpenAI and Azure OpenAI clients default to `gpt-6-luna` (OpenAI's listed replacement for `gpt-4.1-mini`, which shuts down 2027-01-14). The Anthropic client defaults to `claude-sonnet-5-5` (`claude-sonnet-4-5` retires 2026-11-30). Pass `model=` to keep an older id. Azure users need a deployment named for the new default or must pass `azure_deployment=`.
 - `openai` is pinned to `>=1.107.1,<4` instead of `==1.107.1`; the suite passes on 1.107.1 and 3.57.0.
 - Anthropic price table gains `claude-opus-5-5` and `claude-haiku-5-5` rows.
