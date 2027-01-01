@@ -76,3 +76,29 @@ async def test_failed_model_call_is_reported_as_an_error():
     items = [item async for item in agent.run_stream("hi", verbose=True)]
     assert any(isinstance(item, ErrorEvent) for item in items)
     assert items[-1].finish_reason == "error"
+
+
+@pytest.mark.parametrize("make_client", [openai_client, azure_client])
+async def test_streaming_reads_to_the_end_before_reporting_completion(make_client):
+    read_to_end = False
+
+    async def stream():
+        nonlocal read_to_end
+        delta = SimpleNamespace(content="hi", tool_calls=None)
+        choice = SimpleNamespace(delta=delta, finish_reason="stop")
+        yield SimpleNamespace(usage=None, choices=[choice])
+        usage = SimpleNamespace(prompt_tokens=3, completion_tokens=2)
+        yield SimpleNamespace(usage=usage, choices=[])
+        read_to_end = True
+
+    client = make_client()
+    create = AsyncMock(return_value=stream())
+    client.client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+    )
+    async for chunk in client.create_stream(ASK):
+        if chunk.is_complete:
+            break  # the agent stops here too
+
+    assert read_to_end
+    assert (chunk.usage.tokens_input, chunk.usage.tokens_output) == (3, 2)

@@ -323,25 +323,20 @@ class AzureOpenAIChatCompletionClient(
 
             accumulated_content = ""
             tool_call_chunks = {}
+            final_usage: Optional[Usage] = None
 
             async for chunk in stream:
                 # Handle usage-only chunk (comes AFTER finish_reason, has empty choices array)
                 if hasattr(chunk, "usage") and chunk.usage and (not chunk.choices or len(chunk.choices) == 0):
-                    # This is the final usage-only chunk
-                    usage_data = Usage(
+                    # Keep reading so the connection closes cleanly; reported below
+                    final_usage = Usage(
                         duration_ms=0,  # Duration tracked at agent level
                         llm_calls=1,
                         tokens_input=chunk.usage.prompt_tokens,
                         tokens_output=chunk.usage.completion_tokens,
                         tool_calls=0,  # Tool calls tracked at agent level
                     )
-                    yield ChatCompletionChunk(
-                        content="",
-                        is_complete=True,
-                        tool_call_chunk=None,
-                        usage=usage_data,
-                    )
-                    break
+                    continue
 
                 if not chunk.choices:
                     continue
@@ -400,6 +395,14 @@ class AzureOpenAIChatCompletionClient(
                 if chunk_choice.finish_reason:
                     # Don't yield completion yet - wait for usage chunk
                     continue
+
+            if final_usage:
+                yield ChatCompletionChunk(
+                    content="",
+                    is_complete=True,
+                    tool_call_chunk=None,
+                    usage=final_usage,
+                )
 
         except OpenAIAuthError as e:
             raise AuthenticationError(f"Azure OpenAI authentication failed: {str(e)}")
