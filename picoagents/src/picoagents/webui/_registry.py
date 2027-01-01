@@ -249,6 +249,7 @@ class EntityRegistry:
             "source": "memory",
             "module_path": None,
             "has_env": False,
+            "example_tasks": list(getattr(entity_obj, "example_tasks", None) or []),
         }
 
         # Try to determine type by checking for PicoAgents base classes

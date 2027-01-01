@@ -47,14 +47,17 @@ if TYPE_CHECKING:
     from ..types import AgentResponse, OrchestrationResponse
 
 
-def _extract_task_input(response: AgentResponse) -> Optional[str]:
-    """Extract first user message from an agent response, truncated."""
-    if response.context:
-        for msg in response.context.messages:
-            if hasattr(msg, "role") and getattr(msg, "role", None) == "user":
-                content = msg.content
-                return content[:500] if len(content) > 500 else content
-    return None
+def _extract_task_input(messages: List[Any]) -> Optional[str]:
+    """Return the question the run answered, truncated.
+
+    In a longer conversation that is the last thing the user wrote, not the
+    first. Messages added by hooks and orchestrators have their own source.
+    """
+    asked = [m for m in messages if getattr(m, "role", None) == "user"]
+    from_user = [m for m in asked if m.source == "user"]
+    if from_user:
+        return from_user[-1].content[:500]
+    return asked[0].content[:500] if asked else None
 
 
 def _get_model_name(obj: Any) -> Optional[str]:
@@ -82,7 +85,9 @@ def agent_response_to_db_run(
         model=_get_model_name(agent),
         status="completed" if response.finish_reason == "stop" else response.finish_reason,
         finish_reason=response.finish_reason,
-        task_input=_extract_task_input(response),
+        task_input=_extract_task_input(
+            response.context.messages if response.context else []
+        ),
         duration_ms=response.usage.duration_ms,
         tokens_input=response.usage.tokens_input,
         tokens_output=response.usage.tokens_output,
@@ -102,21 +107,13 @@ def orchestration_response_to_db_run(
     tags: Optional[List[str]] = None,
 ) -> DBRun:
     """Convert an OrchestrationResponse to a DBRun row."""
-    # Extract first user message from orchestration messages
-    task_input = None
-    for msg in response.messages:
-        if hasattr(msg, "role") and getattr(msg, "role", None) == "user":
-            content = msg.content
-            task_input = content[:500] if len(content) > 500 else content
-            break
-
     return DBRun(
         run_type="orchestrator",
         agent_name=orchestrator.name or orchestrator.__class__.__name__,
         model=None,  # orchestrators use multiple models
         status="completed",
         finish_reason=response.stop_message.source if response.stop_message else "completed",
-        task_input=task_input,
+        task_input=_extract_task_input(response.messages),
         duration_ms=response.usage.duration_ms,
         tokens_input=response.usage.tokens_input,
         tokens_output=response.usage.tokens_output,

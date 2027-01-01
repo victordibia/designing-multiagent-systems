@@ -6,7 +6,7 @@ Provides REST API endpoints and serves the frontend UI.
 
 import asyncio
 import logging
-from contextlib import asynccontextmanager
+from contextlib import aclosing, asynccontextmanager
 from pathlib import Path
 from typing import Any, List, Optional, cast
 
@@ -21,6 +21,7 @@ from ..context import ToolApprovalResponse
 from ..messages import Message
 from ._execution import ExecutionEngine
 from ._models import AddExampleRequest, Entity, HealthResponse
+from ._origin import LOCAL_ORIGIN_REGEX, OriginCheckMiddleware
 from ._registry import EntityRegistry
 from ._sessions import SessionManager
 
@@ -65,11 +66,12 @@ class PicoAgentsWebUIServer:
         Args:
             entities_dir: Directory to scan for entities
             enable_cors: Whether to enable CORS middleware
-            cors_origins: List of allowed CORS origins
+            cors_origins: Origins allowed to call the API from a browser.
+                Defaults to pages served from this machine; ``["*"]`` allows all.
         """
         self.entities_dir = entities_dir
         self.enable_cors = enable_cors
-        self.cors_origins = cors_origins or ["*"]
+        self.cors_origins = cors_origins or []
 
         # Initialize components
         self.registry = EntityRegistry(entities_dir)
@@ -134,10 +136,12 @@ class PicoAgentsWebUIServer:
             lifespan=lifespan,
         )
 
+        app.add_middleware(OriginCheckMiddleware, allowed_origins=self.cors_origins)
         if self.enable_cors:
             app.add_middleware(
                 CORSMiddleware,
                 allow_origins=self.cors_origins,
+                allow_origin_regex=LOCAL_ORIGIN_REGEX,
                 allow_credentials=True,
                 allow_methods=["*"],
                 allow_headers=["*"],
@@ -239,6 +243,30 @@ class PicoAgentsWebUIServer:
                     status_code=404, detail=f"Entity info for {entity_id} not found"
                 )
 
+            # Validate before streaming starts, while an error status can still be sent
+            if entity_info.type == "agent":
+                # Messages may be empty when resuming after an approval
+                if not request.messages and not request.approval_responses:
+                    raise HTTPException(
+                        status_code=400, detail="Messages required for agent execution"
+                    )
+            elif entity_info.type == "orchestrator":
+                if not request.messages:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Messages required for orchestrator execution",
+                    )
+            elif entity_info.type == "workflow":
+                if request.input_data is None:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Input data required for workflow execution",
+                    )
+            else:
+                raise HTTPException(
+                    status_code=400, detail=f"Unknown entity type: {entity_info.type}"
+                )
+
             # Create cancellation token for this request
             cancellation_token = CancellationToken()
 
@@ -246,58 +274,34 @@ class PicoAgentsWebUIServer:
                 """Wraps the event generator to detect client disconnect and trigger cancellation."""
                 try:
                     if entity_info.type == "agent":
-                        # Allow empty messages if approval_responses provided (resuming after approval)
-                        if not request.messages and not request.approval_responses:
-                            raise HTTPException(
-                                status_code=400,
-                                detail="Messages required for agent execution",
-                            )
-
                         event_generator = self.execution_engine.execute_agent_stream(
                             agent=entity_obj,
-                            messages=cast(List[Any], request.messages)
-                            if request.messages
-                            else [],
+                            messages=cast(List[Any], request.messages or []),
                             session_id=request.session_id,
                             stream_tokens=request.stream_tokens,
                             approval_responses=request.approval_responses,
                             cancellation_token=cancellation_token,
                         )
                     elif entity_info.type == "orchestrator":
-                        if not request.messages:
-                            raise HTTPException(
-                                status_code=400,
-                                detail="Messages required for orchestrator execution",
-                            )
-
                         event_generator = self.execution_engine.execute_orchestrator_stream(
                             orchestrator=entity_obj,
                             messages=cast(List[Any], request.messages),
                             session_id=request.session_id,
                             cancellation_token=cancellation_token,
                         )
-                    elif entity_info.type == "workflow":
-                        if request.input_data is None:
-                            raise HTTPException(
-                                status_code=400,
-                                detail="Input data required for workflow execution",
-                            )
-
+                    else:
                         event_generator = self.execution_engine.execute_workflow_stream(
                             workflow=entity_obj,
                             input_data=request.input_data,
                             session_id=request.session_id,
                             cancellation_token=cancellation_token,
                         )
-                    else:
-                        raise HTTPException(
-                            status_code=400,
-                            detail=f"Unknown entity type: {entity_info.type}",
-                        )
 
-                    # Stream events until completion or cancellation
-                    async for event in event_generator:
-                        yield event
+                    # Stream events until completion or cancellation. aclosing
+                    # runs the engine's cleanup as soon as the client leaves.
+                    async with aclosing(event_generator) as events:
+                        async for event in events:
+                            yield event
 
                 except (GeneratorExit, asyncio.CancelledError):
                     # Client disconnected - trigger cancellation
@@ -315,7 +319,6 @@ class PicoAgentsWebUIServer:
                     headers={
                         "Cache-Control": "no-cache",
                         "Connection": "keep-alive",
-                        "Access-Control-Allow-Origin": "*",
                     },
                 )
 
@@ -383,7 +386,7 @@ class PicoAgentsWebUIServer:
 
         @app.get("/api/sessions/{session_id}/messages")
         async def get_session_messages(session_id: str):
-            """Get all messages for a session."""
+            """Get a session's messages, open approvals and how its last run ended."""
             context = await self.session_manager.get(session_id)
             if not context:
                 raise HTTPException(
@@ -393,6 +396,10 @@ class PicoAgentsWebUIServer:
             return {
                 "session_id": session_id,
                 "messages": [msg.model_dump() for msg in context.messages],
+                "pending_approvals": [
+                    req.model_dump() for req in context.pending_approval_requests
+                ],
+                "last_run": context.metadata.get("last_run"),
             }
 
         @app.delete("/api/sessions/{session_id}")

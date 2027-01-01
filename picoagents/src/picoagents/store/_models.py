@@ -49,7 +49,7 @@ class DBRun(SQLModel, table=True):
     status: str = "completed"  # "completed" | "error" | "cancelled"
     finish_reason: Optional[str] = None
 
-    task_input: Optional[str] = None  # First user message, truncated
+    task_input: Optional[str] = None  # What the user asked, truncated
     duration_ms: int = 0
     tokens_input: int = 0
     tokens_output: int = 0
