@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1] - 2027-01-01
+
 ### Security
 
 - **The web UI server refuses requests from other websites.** Pages on other sites could send requests to a running `picoagents ui` or `serve()`, including ones that change its settings. Requests with a foreign `Origin` now get a 403, and CORS allows only localhost and the origins listed in `cors_origins` on `WebUIServer`.
