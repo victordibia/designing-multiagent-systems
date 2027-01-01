@@ -115,7 +115,7 @@ async def main():
     # Configure agent options
     # SDK MCP servers are registered via mcp_servers parameter
     options = ClaudeAgentOptions(
-        model="claude-sonnet-4-5",
+        model="claude-sonnet-5-5",
         system_prompt=(
             "You are a helpful assistant with access to weather and "
             "calculation tools. Use them when appropriate. Be concise."
@@ -129,7 +129,7 @@ async def main():
     )
 
     print("Agent configured with tools: get_weather, calculate")
-    print("Model: claude-sonnet-4-5\n")
+    print("Model: claude-sonnet-5-5\n")
 
     # Use ClaudeSDKClient for MCP server interactions
     # Run the agent with a query

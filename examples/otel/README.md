@@ -59,11 +59,11 @@ python agent_with_telemetry.py
 ### Trace Hierarchy
 ```
 agent weather_assistant
-├─ chat gpt-4o-mini
+├─ chat gpt-6-luna
 │  └─ Attributes: gen_ai.usage.input_tokens, gen_ai.usage.output_tokens
 ├─ tool get_weather
 │  └─ Attributes: gen_ai.tool.name, gen_ai.tool.success
-└─ chat gpt-4o-mini
+└─ chat gpt-6-luna
    └─ Final response with usage stats
 ```
 

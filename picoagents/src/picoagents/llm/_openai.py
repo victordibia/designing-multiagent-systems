@@ -34,6 +34,7 @@ from .._component_config import Component
 from ..messages import AssistantMessage, Message, ToolCallRequest
 from ..types import ChatCompletionChunk, ChatCompletionResult, Usage
 from ._openai_pricing import estimate_cost
+from ._openai_reasoning import allow_tools
 from ._base import (
     AuthenticationError,
     BaseChatCompletionClient,
@@ -79,8 +80,8 @@ class OpenAIChatCompletionClient(
         Initialize OpenAI client.
 
         Args:
-            model: OpenAI model name. For structured output, use "gpt-4o-mini" or "gpt-4o-2024-08-06"+
-                   For vision (MultiModalMessage with images), use "gpt-4o", "gpt-4o-mini", or "gpt-4-vision-preview"
+            model: OpenAI model name. The default supports tools, structured
+                   output and images (MultiModalMessage).
             api_key: OpenAI API key (will use OPENAI_API_KEY env var if not provided)
             base_url: Custom base URL for API calls
             organization: OpenAI organization ID
@@ -124,6 +125,7 @@ class OpenAIChatCompletionClient(
             if tools:
                 request_params["tools"] = tools
                 request_params["tool_choice"] = "auto"
+                allow_tools(request_params, self.model)
 
             # Add structured output if requested
             if output_format:
@@ -279,31 +281,27 @@ class OpenAIChatCompletionClient(
             if tools:
                 request_params["tools"] = tools
                 request_params["tool_choice"] = "auto"
+                allow_tools(request_params, self.model)
 
             # Make streaming API call
             stream = await self.client.chat.completions.create(**request_params)
 
             accumulated_content = ""
             tool_call_chunks = {}
+            final_usage: Optional[Usage] = None
 
             async for chunk in stream:
                 # Handle usage-only chunk (comes AFTER finish_reason, has empty choices array)
                 if hasattr(chunk, "usage") and chunk.usage and (not chunk.choices or len(chunk.choices) == 0):
-                    # This is the final usage-only chunk
-                    usage_data = Usage(
+                    # Keep reading so the connection closes cleanly; reported below
+                    final_usage = Usage(
                         duration_ms=0,  # Duration tracked at agent level
                         llm_calls=1,
                         tokens_input=chunk.usage.prompt_tokens,
                         tokens_output=chunk.usage.completion_tokens,
                         tool_calls=0,  # Tool calls tracked at agent level
                     )
-                    yield ChatCompletionChunk(
-                        content="",
-                        is_complete=True,
-                        tool_call_chunk=None,
-                        usage=usage_data,
-                    )
-                    break
+                    continue
 
                 if not chunk.choices:
                     continue
@@ -362,6 +360,14 @@ class OpenAIChatCompletionClient(
                 if chunk_choice.finish_reason:
                     # Don't yield completion yet - wait for usage chunk
                     continue
+
+            if final_usage:
+                yield ChatCompletionChunk(
+                    content="",
+                    is_complete=True,
+                    tool_call_chunk=None,
+                    usage=final_usage,
+                )
 
         except OpenAIAuthError as e:
             raise AuthenticationError(f"OpenAI authentication failed: {str(e)}")

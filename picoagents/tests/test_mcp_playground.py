@@ -375,8 +375,9 @@ async def test_app_bridge_tool_is_callable_by_the_host():
         result = await client.call_tool(
             "query_sales", arguments={"region": "europe", "metric": "units"}
         )
-        # MCPServer wraps a dict return under "result"
-        payload = result.structured_content["result"]
+        # mcp before 2.4 wraps a dict return under "result"
+        content = result.structured_content
+        payload = content.get("result", content)
         assert payload["region"] == "europe"
         assert payload["metric"] == "units"
         assert len(payload["values"]) == len(payload["months"])

@@ -41,7 +41,7 @@ async def basic_example():
     async with ComputerUseAgent(
         interface_client=PlaywrightWebClient(headless=False),  # Headless browser
         model_client=model_client,
-        max_actions=10,  # Limit actions to prevent runaway execution
+        max_actions=20,  # Limit actions to prevent runaway execution
         use_screenshots=True,  # Enable screenshots for LLM vision and UI display
     ) as computer_agent:
         print("✅ ComputerUseAgent created successfully")

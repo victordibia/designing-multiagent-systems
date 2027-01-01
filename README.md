@@ -121,7 +121,7 @@ def get_weather(location: str) -> str:
 agent = Agent(
     name="assistant",
     instructions="You are helpful. Use tools when appropriate.",
-    model_client=OpenAIChatCompletionClient(model="gpt-4.1-mini"),
+    model_client=OpenAIChatCompletionClient(model="gpt-6-luna"),
     tools=[get_weather]
 )
 
@@ -141,7 +141,6 @@ PicoAgents supports multiple LLM providers through a unified interface. Each pro
 | **OpenAI**        | [`OpenAIChatCompletionClient`](picoagents/src/picoagents/llm/_openai.py)                 | 1. Get API key from [platform.openai.com](https://platform.openai.com)<br>2. `export OPENAI_API_KEY='sk-...'`                                                                      | [`basic-agent.py`](examples/agents/basic-agent.py)               | [`_openai.py`](picoagents/src/picoagents/llm/_openai.py)             |
 | **Azure OpenAI**  | [`AzureOpenAIChatCompletionClient`](picoagents/src/picoagents/llm/_azure_openai.py)      | 1. Deploy model on [Azure Portal](https://portal.azure.com)<br>2. Set endpoint, key, deployment name                                                                               | See [`swe_agent/agent.py`](examples/agents/swe_agent/agent.py)   | [`_azure_openai.py`](picoagents/src/picoagents/llm/_azure_openai.py) |
 | **Anthropic**     | [`AnthropicChatCompletionClient`](picoagents/src/picoagents/llm/_anthropic.py)           | 1. Get API key from [console.anthropic.com](https://console.anthropic.com)<br>2. `export ANTHROPIC_API_KEY='sk-...'`                                                               | [`agent_anthropic.py`](examples/agents/agent_anthropic.py)       | [`_anthropic.py`](picoagents/src/picoagents/llm/_anthropic.py)       |
-| **GitHub Models** | [`OpenAIChatCompletionClient`](picoagents/src/picoagents/llm/_openai.py)<br>+ `base_url` | 1. Get token from [github.com/settings/tokens](https://github.com/settings/tokens)<br>2. `export GITHUB_TOKEN='ghp_...'`<br>3. Set `base_url="https://models.github.ai/inference"` | [`agent_githubmodels.py`](examples/agents/agent_githubmodels.py) | Uses [`_openai.py`](picoagents/src/picoagents/llm/_openai.py)        |
 | **Local/Custom**  | [`OpenAIChatCompletionClient`](picoagents/src/picoagents/llm/_openai.py)<br>+ `base_url` | Point to any OpenAI-compatible endpoint<br>(Ollama, LM Studio, vLLM, etc.)                                                                                                         | Use `base_url="http://localhost:8000"`                           | Uses [`_openai.py`](picoagents/src/picoagents/llm/_openai.py)        |
 
 **Quick Examples:**
@@ -149,18 +148,11 @@ PicoAgents supports multiple LLM providers through a unified interface. Each pro
 ```python
 # OpenAI (default)
 from picoagents import OpenAIChatCompletionClient
-client = OpenAIChatCompletionClient(model="gpt-4.1-mini")
+client = OpenAIChatCompletionClient(model="gpt-6-luna")
 
 # Anthropic
 from picoagents import AnthropicChatCompletionClient
 client = AnthropicChatCompletionClient(model="claude-sonnet-5-5")
-
-# GitHub Models (free tier)
-client = OpenAIChatCompletionClient(
-    model="openai/gpt-4.1-mini",
-    api_key=os.getenv("GITHUB_TOKEN"),
-    base_url="https://models.github.ai/inference"
-)
 
 # Local LLM (e.g., Ollama)
 client = OpenAIChatCompletionClient(

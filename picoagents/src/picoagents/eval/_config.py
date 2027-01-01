@@ -35,7 +35,7 @@ class AgentConfig:
         >>> config = AgentConfig(
         ...     name="head_tail_gpt4o",
         ...     model_provider="azure",
-        ...     model_name="gpt-4o-mini",
+        ...     model_name="gpt-6-luna",
         ...     compaction="head_tail",
         ...     token_budget=50_000,
         ... )
@@ -47,7 +47,7 @@ class AgentConfig:
 
     # Model settings
     model_provider: str = "openai"  # "openai", "azure", "anthropic"
-    model_name: str = "gpt-4o-mini"
+    model_name: str = "gpt-6-luna"
 
     # Context management
     compaction: Optional[str] = None  # None, "head_tail", "sliding"
@@ -115,7 +115,7 @@ class AgentConfig:
         return cls(
             name=data.get("name", "target"),
             model_provider=data.get("model_provider", "openai"),
-            model_name=data.get("model_name") or data.get("model", "gpt-4o-mini"),
+            model_name=data.get("model_name") or data.get("model", "gpt-6-luna"),
             compaction=data.get("compaction"),
             token_budget=data.get("token_budget", 50_000),
             head_ratio=data.get("head_ratio", 0.3),
@@ -140,7 +140,7 @@ class AgentConfig:
 
         Example:
             >>> config = AgentConfig.from_string(
-            ...     "head_tail:model_name=gpt-4o,strategy=head_tail,budget=50000"
+            ...     "head_tail:model_name=gpt-6-luna,strategy=head_tail,budget=50000"
             ... )
         """
         if ":" not in config_str:

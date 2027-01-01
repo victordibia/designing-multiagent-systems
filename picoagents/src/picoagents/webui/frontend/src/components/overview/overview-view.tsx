@@ -39,7 +39,7 @@ agent = Agent(
     name="my_agent",
     description="What this agent does",
     instructions="You are a helpful assistant.",
-    model_client=OpenAIChatCompletionClient(model="gpt-4o-mini"),
+    model_client=OpenAIChatCompletionClient(model="gpt-6-luna"),
 )`;
 
 interface OverviewViewProps {

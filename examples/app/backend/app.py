@@ -43,7 +43,7 @@ def get_weather(location: str) -> str:
 weather_agent = Agent(
     name="weather_assistant",
     description="A weather assistant that provides weather information",
-    model_client=OpenAIChatCompletionClient(model="gpt-4.1-mini"),
+    model_client=OpenAIChatCompletionClient(model="gpt-6-luna"),
     instructions="Help users check weather using the get_weather tool",
     tools=[get_weather],
 )

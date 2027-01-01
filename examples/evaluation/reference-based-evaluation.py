@@ -24,33 +24,33 @@ from picoagents.eval import (
     LLMEvalJudge,
 )
 from picoagents.llm import AzureOpenAIChatCompletionClient
-from picoagents.types import EvalTask
+from picoagents.types import Task
 
 
 def create_test_tasks():
     """Create tasks that highlight different evaluation scenarios."""
     return [
         # Exact match tasks (math, factual)
-        EvalTask(name="Math Simple", input="What is 7 * 8?", expected_output="56"),
-        EvalTask(
+        Task(name="Math Simple", input="What is 7 * 8?", expected_output="56"),
+        Task(
             name="Capital",
             input="What is the capital of Japan?",
             expected_output="Tokyo",
         ),
         # Fuzzy match tasks (similar but not exact)
-        EvalTask(
+        Task(
             name="Description",
             input="Describe the Eiffel Tower briefly",
             expected_output="The Eiffel Tower is a famous iron structure in Paris, France",
         ),
         # Contains tasks (answer is part of larger response)
-        EvalTask(
+        Task(
             name="Scientific Fact",
             input="What is the chemical symbol for water?",
             expected_output="H2O",
         ),
         # Multi-turn style tasks (would benefit from all_assistant extraction)
-        EvalTask(
+        Task(
             name="Complex Explanation",
             input="Explain photosynthesis in simple terms",
             expected_output="Plants use sunlight to make food. They take in carbon dioxide and water. They produce glucose and oxygen.",
@@ -66,13 +66,13 @@ async def demonstrate_extraction_strategies():
 
     # Create a mock trajectory with multiple messages
     from picoagents.messages import AssistantMessage, ToolMessage, UserMessage
-    from picoagents.types import EvalTrajectory, Usage
+    from picoagents.types import RunTrajectory, Usage
 
-    task = EvalTask(
+    task = Task(
         name="Multi-message Task", input="Question", expected_output="Final Answer"
     )
 
-    trajectory = EvalTrajectory(
+    trajectory = RunTrajectory(
         task=task,
         messages=[
             UserMessage(content="Question", source="user"),
@@ -165,7 +165,7 @@ async def compare_judge_types():
 
     for judge_name, judge in judges:
         print(f"Running {judge_name} judge...")
-        runner = EvalRunner(judge, parallel=False)
+        runner = EvalRunner(judge)
         scores = await runner.evaluate(target, tasks)
         results[judge_name] = scores
 
@@ -209,7 +209,7 @@ async def demonstrate_composite_judge():
     )
 
     # Simulate a code task
-    task = EvalTask(
+    task = Task(
         name="Code Function",
         input="Write a function that returns the sum of two numbers",
         expected_output="def add(a, b): return a + b",
@@ -228,10 +228,10 @@ async def demonstrate_composite_judge():
     print("-" * 55)
 
     from picoagents.messages import AssistantMessage, UserMessage
-    from picoagents.types import EvalTrajectory, Usage
+    from picoagents.types import RunTrajectory, Usage
 
     for desc, response in test_cases:
-        trajectory = EvalTrajectory(
+        trajectory = RunTrajectory(
             task=task,
             messages=[
                 UserMessage(content=task.input, source="user"),
@@ -264,7 +264,7 @@ async def show_answer_extraction_benefits():
     print("Without smart extraction: Evaluation fails")
     print("With smart extraction: Evaluation succeeds")
 
-    task = EvalTask(
+    task = Task(
         name="Capital Question",
         input="What is the capital of France?",
         expected_output="Paris",
@@ -272,9 +272,9 @@ async def show_answer_extraction_benefits():
 
     # Simulate agent giving correct answer with extra content
     from picoagents.messages import AssistantMessage, UserMessage
-    from picoagents.types import EvalTrajectory, Usage
+    from picoagents.types import RunTrajectory, Usage
 
-    trajectory = EvalTrajectory(
+    trajectory = RunTrajectory(
         task=task,
         messages=[
             UserMessage(content="What is the capital of France?", source="user"),

@@ -39,7 +39,7 @@ async def main():
 
     # Configure agent options
     options = ClaudeAgentOptions(
-        model="claude-sonnet-4-5",
+        model="claude-sonnet-5-5",
         system_prompt=(
             "You are a helpful assistant. Remember information the user "
             "tells you and use it in future responses. Be concise."
@@ -107,7 +107,7 @@ async def demonstrate_session_resume():
     print("\n=== Session Resume Example ===\n")
 
     options = ClaudeAgentOptions(
-        model="claude-sonnet-4-5",
+        model="claude-sonnet-5-5",
         system_prompt="You are a helpful assistant. Be concise.",
         permission_mode="bypassPermissions",
         max_turns=3,
@@ -131,7 +131,7 @@ async def demonstrate_session_resume():
     # Resume the session later
     if session_id:
         resume_options = ClaudeAgentOptions(
-            model="claude-sonnet-4-5",
+            model="claude-sonnet-5-5",
             system_prompt="You are a helpful assistant. Be concise.",
             permission_mode="bypassPermissions",
             continue_conversation=True,

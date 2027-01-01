@@ -249,7 +249,7 @@ class EvalJobManager:
             config = AgentConfig(
                 name="judge",
                 model_provider=getattr(like, "model_provider", "openai"),
-                model_name=getattr(like, "model_name", "gpt-4o-mini"),
+                model_name=getattr(like, "model_name", "gpt-6-luna"),
             )
             model_client = config._create_model_client()
             return LLMEvalJudge(client=model_client)
