@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **The web UI server refuses requests from other websites.** Pages on other sites could send requests to a running `picoagents ui` or `serve()`, including ones that change its settings. Requests with a foreign `Origin` now get a 403, and CORS allows only localhost and the origins listed in `cors_origins` on `WebUIServer`.
+- **Frontend build dependencies.** Updated within their current major versions to clear all open Dependabot alerts for `webui/frontend`.
+
+### Fixed
+
+- **Switching agents during a run mixed up conversations.** The reply appeared in the other agent's chat and your message was lost. Each conversation now keeps its own run, which continues while you look at other pages.
+- **Stop threw away the partial reply**, and an early stop deleted your message. Both are kept, in the page and on the server.
+- **Orchestrator chats lost messages.** An agent that spoke twice replaced its first message, a second question removed the earlier replies, and a reload lost the conversation.
+- **Only the last of several tool approvals was shown.** All are listed and the run continues once each has an answer. Pending approvals survive a reload, and sending a new message instead of answering marks them as rejected.
+- **Replies showed raw Markdown.** Headings, lists, tables, code blocks and links are rendered. HTML in a reply is shown as text.
+- **Model errors looked like normal replies.** They appear as an error with a Try again button.
+- **Example tasks were missing for entities passed to `serve(entities=[...])`.**
+- **The page went blank on an unknown or malformed address.** It shows a not found page.
+- **A frontend built from a fresh clone called `localhost:8080`** whatever port served it. It now calls the server it came from.
+- **Workflow page.** State no longer leaks between workflows, failed and cancelled steps are marked, number and true/false inputs are sent with the right type, and the result is shown on its own.
+- **History** labels each run with the question it answered instead of the first question of the conversation.
+- **Losing the server** shows a banner, and the page recovers when the server is back.
+- **Small screens.** History, MCP and Evaluation pages no longer overlap at phone width.
+
+### Changed
+
+- **Chat.** Tool calls appear as they start, with status, arguments and result. The input grows with the text and stays usable during a run, the page follows new output until you scroll up, and messages and code have copy buttons.
+- **Accessibility.** Labels, focus order, contrast, dialogs and keyboard use reworked against WCAG 2.2 AA, with support for reduced motion.
+- **Debug panel** groups token events into one row and can be resized from the keyboard.
+- Deleting a conversation or a dataset asks first.
+
 ## [0.6.0] - 2027-01-01
 
 ### Fixed
