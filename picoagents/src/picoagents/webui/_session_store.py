@@ -15,6 +15,36 @@ from ..context import AgentContext
 logger: logging.Logger = logging.getLogger(__name__)
 
 
+TITLE_LENGTH = 80
+
+
+def _session_info(session_id: str, context: AgentContext) -> Dict[str, Any]:
+    """Build the metadata the UI lists for a session.
+
+    The title is the first line of the first user message, so conversations
+    can be told apart without opening them.
+    """
+    title = ""
+    for message in context.messages:
+        if message.role == "user" and message.content.strip():
+            title = message.content.strip().splitlines()[0][:TITLE_LENGTH]
+            break
+
+    last_activity = context.metadata.get("last_activity", context.created_at)
+    if not isinstance(last_activity, str):  # a string when loaded from a file
+        last_activity = last_activity.isoformat()
+
+    return {
+        "id": session_id,
+        "title": title,
+        "entity_id": context.metadata.get("entity_id", "unknown"),
+        "entity_type": context.metadata.get("entity_type", "agent"),
+        "created_at": context.created_at.isoformat(),
+        "message_count": len(context.messages),
+        "last_activity": last_activity,
+    }
+
+
 class SessionStore(ABC):
     """Abstract base for session storage backends."""
 
@@ -63,18 +93,7 @@ class InMemorySessionStore(SessionStore):
             if entity_id and ctx.metadata.get("entity_id") != entity_id:
                 continue
 
-            sessions.append(
-                {
-                    "id": sid,
-                    "entity_id": ctx.metadata.get("entity_id", "unknown"),
-                    "entity_type": ctx.metadata.get("entity_type", "agent"),
-                    "created_at": ctx.created_at.isoformat(),
-                    "message_count": len(ctx.messages),
-                    "last_activity": ctx.metadata.get(
-                        "last_activity", ctx.created_at
-                    ).isoformat(),
-                }
-            )
+            sessions.append(_session_info(sid, ctx))
 
         # Sort by last_activity (most recent first)
         sessions.sort(
@@ -139,18 +158,7 @@ class FileSessionStore(SessionStore):
             if entity_id and context.metadata.get("entity_id") != entity_id:
                 continue
 
-            sessions.append(
-                {
-                    "id": session_id,
-                    "entity_id": context.metadata.get("entity_id", "unknown"),
-                    "entity_type": context.metadata.get("entity_type", "agent"),
-                    "created_at": context.created_at.isoformat(),
-                    "message_count": len(context.messages),
-                    "last_activity": context.metadata.get(
-                        "last_activity", context.created_at
-                    ).isoformat(),
-                }
-            )
+            sessions.append(_session_info(session_id, context))
 
         # Sort by last_activity (most recent first)
         sessions.sort(

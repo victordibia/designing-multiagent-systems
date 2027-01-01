@@ -3,16 +3,15 @@
  */
 
 import { useState, useEffect, useCallback } from "react";
-import { StatusBadge, ScoreBadge } from "@/components/shared/status-badge";
-import { navigate } from "@/lib/router";
+import { ScoreBadge } from "@/components/shared/status-badge";
+import { cn, plural } from "@/lib/utils";
 import { evalApiClient } from "@/services/eval-api";
 import {
   Clock,
   Zap,
   CheckCircle,
   XCircle,
-  ChevronDown,
-  ChevronUp,
+  ChevronRight,
 } from "lucide-react";
 import type { EvalRun, EvalResult } from "@/types/eval";
 
@@ -40,6 +39,15 @@ export function EvalRunDetail({ evalRun }: EvalRunDetailProps) {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Results name their task by id. The dataset may be gone, so names are optional.
+  const [taskNames, setTaskNames] = useState(new Map<string, string>());
+  useEffect(() => {
+    evalApiClient
+      .getDataset(evalRun.dataset_id)
+      .then(({ tasks = [] }) => setTaskNames(new Map(tasks.map((t) => [t.id, t.name]))))
+      .catch(() => {});
+  }, [evalRun.dataset_id]);
 
   // Reload when eval run completes
   useEffect(() => {
@@ -70,11 +78,6 @@ export function EvalRunDetail({ evalRun }: EvalRunDetailProps) {
     <div className="p-4 space-y-4">
       {/* Run metadata */}
       <div className="space-y-2">
-        <div className="flex items-center gap-2 flex-wrap">
-          <h3 className="text-base font-semibold">{evalRun.dataset_name}</h3>
-          <StatusBadge status={evalRun.status} />
-        </div>
-
         {/* Progress bar */}
         {(evalRun.status === "running" || evalRun.status === "pending") && (
           <div className="space-y-1">
@@ -108,7 +111,7 @@ export function EvalRunDetail({ evalRun }: EvalRunDetailProps) {
               <span className="text-muted-foreground"> (0-10 scale)</span>
             </span>
             <span className="flex items-center gap-1">
-              <CheckCircle className="h-3 w-3 text-green-500" />
+              <CheckCircle className="h-3 w-3 text-success" />
               {successCount}/{results.length} passed
             </span>
             <span className="flex items-center gap-1">
@@ -139,7 +142,7 @@ export function EvalRunDetail({ evalRun }: EvalRunDetailProps) {
         </div>
       ) : results.length === 0 ? (
         <div className="p-4 text-sm text-muted-foreground text-center">
-          {evalRun.status === "running"
+          {evalRun.status === "running" || evalRun.status === "pending"
             ? "Waiting for results..."
             : "No results."}
         </div>
@@ -149,6 +152,7 @@ export function EvalRunDetail({ evalRun }: EvalRunDetailProps) {
             key={targetName}
             targetName={targetName}
             results={targetResults}
+            taskNames={taskNames}
             expandedResult={expandedResult}
             onToggle={(id) =>
               setExpandedResult(expandedResult === id ? null : id)
@@ -163,11 +167,13 @@ export function EvalRunDetail({ evalRun }: EvalRunDetailProps) {
 function TargetResultsSection({
   targetName,
   results,
+  taskNames,
   expandedResult,
   onToggle,
 }: {
   targetName: string;
   results: EvalResult[];
+  taskNames: Map<string, string>;
   expandedResult: string | null;
   onToggle: (id: string) => void;
 }) {
@@ -178,7 +184,7 @@ function TargetResultsSection({
   return (
     <div className="border rounded-lg">
       <div className="flex items-center gap-2 px-3 py-2 border-b bg-muted/30">
-        <h4 className="text-xs font-medium flex-1">{targetName}</h4>
+        <h3 className="text-xs font-medium flex-1">{targetName}</h3>
         <ScoreBadge score={avgScore} />
         <span className="text-xs text-muted-foreground">
           {successCount}/{results.length} passed
@@ -189,6 +195,7 @@ function TargetResultsSection({
           <ResultRow
             key={result.id}
             result={result}
+            taskName={taskNames.get(result.task_id) ?? result.task_id}
             expanded={expandedResult === result.id}
             onToggle={() => onToggle(result.id)}
           />
@@ -200,10 +207,12 @@ function TargetResultsSection({
 
 function ResultRow({
   result,
+  taskName,
   expanded,
   onToggle,
 }: {
   result: EvalResult;
+  taskName: string;
   expanded: boolean;
   onToggle: () => void;
 }) {
@@ -217,37 +226,38 @@ function ResultRow({
 
   return (
     <div>
-      <div
-        className="flex items-center gap-3 px-3 py-2 hover:bg-muted/30 cursor-pointer"
-        onClick={onToggle}
-      >
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            {result.success ? (
-              <CheckCircle className="h-3.5 w-3.5 text-green-500 shrink-0" />
-            ) : (
-              <XCircle className="h-3.5 w-3.5 text-red-500 shrink-0" />
+      <div className="relative flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 hover:bg-accent/60">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={onToggle}
+          className="flex min-w-0 flex-1 basis-48 cursor-pointer items-center gap-2 text-left outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
+        >
+          <ChevronRight
+            className={cn(
+              "size-3 shrink-0 text-muted-foreground transition-transform",
+              expanded && "rotate-90"
             )}
-            <span className="text-sm truncate">{result.task_id}</span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 text-xs text-muted-foreground shrink-0">
+          />
+          {result.success ? (
+            <CheckCircle aria-label="Passed" className="size-3.5 shrink-0 text-success" />
+          ) : (
+            <XCircle aria-label="Failed" className="size-3.5 shrink-0 text-destructive" />
+          )}
+          <span className="truncate text-sm">{taskName}</span>
+        </button>
+        <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
           {result.run_id && (
-            <button
-              className="rounded px-1.5 py-0.5 text-xs underline-offset-2 hover:underline"
-              title="Open the recorded trajectory for this task"
-              onClick={(e) => {
-                e.stopPropagation();
-                navigate(`/history/${encodeURIComponent(result.run_id!)}`);
-              }}
+            <a
+              href={`#/history/${encodeURIComponent(result.run_id)}`}
+              className="relative rounded py-1 underline underline-offset-2 hover:text-foreground"
             >
-              trajectory
-            </button>
+              Trajectory
+            </a>
           )}
           {judgeFailed && (
             <span
-              className="rounded border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive"
+              className="rounded border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 font-medium text-destructive"
               title="The judge call failed; this score is the neutral placeholder, not a verdict."
             >
               judge failed
@@ -255,12 +265,7 @@ function ResultRow({
           )}
           <ScoreBadge score={result.overall_score} />
           <span>{dur}</span>
-          <span>{result.total_tokens.toLocaleString()} tok</span>
-          {expanded ? (
-            <ChevronUp className="h-3 w-3" />
-          ) : (
-            <ChevronDown className="h-3 w-3" />
-          )}
+          <span>{result.total_tokens.toLocaleString()} tokens</span>
         </div>
       </div>
 
@@ -312,8 +317,8 @@ function ResultRow({
 
           {/* Stats */}
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
-            <span>{result.iterations} iterations</span>
-            <span>{result.tool_calls} tool calls</span>
+            <span>{plural(result.iterations, "iteration")}</span>
+            <span>{plural(result.tool_calls, "tool call")}</span>
             <span>
               {result.input_tokens.toLocaleString()} in /{" "}
               {result.output_tokens.toLocaleString()} out

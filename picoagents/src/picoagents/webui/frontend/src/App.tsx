@@ -6,16 +6,15 @@
  * debug rail on entity pages.
  */
 
-import { useCallback, useEffect, useState } from "react";
-import { Bot, GitBranch, SearchX, Users } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Bot, GitBranch, SearchX, Users, WifiOff } from "lucide-react";
 import { AppSidebar } from "@/components/shell/app-sidebar";
 import { TopBar, type Crumb } from "@/components/shell/top-bar";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SidebarInset, SidebarProvider, useIsMobile } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AgentView } from "@/components/agent/agent-view";
-import { OrchestratorView } from "@/components/orchestrator/orchestrator-view";
+import { ChatView } from "@/components/chat/chat-view";
 import { WorkflowView } from "@/components/workflow/workflow-view";
 import { RunsView } from "@/components/runs/runs-view";
 import { EvalView } from "@/components/eval/eval-view";
@@ -25,17 +24,17 @@ import { EntityListView } from "@/components/entities/entity-list-view";
 import { ExamplesGallery } from "@/components/shared/examples-gallery";
 import { DebugPanel } from "@/components/shared/debug-panel";
 import { EmptyState } from "@/components/shared/empty-state";
+import { ErrorBoundary } from "@/components/error-boundary";
+import { clearEvents, loadChat, useChat } from "@/lib/chat";
+import { useServerStatus } from "@/lib/server-status";
+import { clearWorkflowEvents, useWorkflowRun } from "@/lib/workflow-run";
 import { RouterProvider, navigate, useSegments } from "@/lib/router";
 import { apiClient } from "@/services/api";
 import { mcpApiClient } from "@/services/mcp-api";
 import type {
-  AgentInfo,
   Entity,
   HealthResponse,
-  OrchestratorInfo,
   SessionInfo,
-  StreamEvent,
-  WorkflowInfo,
 } from "@/types";
 import type { McpServerSummary } from "@/types/mcp";
 
@@ -76,9 +75,10 @@ function AppShell() {
 
   // ---- server capabilities (scanned dir, persistence, mcp) ----
   const [health, setHealth] = useState<HealthResponse | null>(null);
-  useEffect(() => {
+  const refreshHealth = useCallback(() => {
     apiClient.getHealth().then(setHealth).catch(() => setHealth(null));
   }, []);
+  useEffect(refreshHealth, [refreshHealth]);
 
   // ---- entities ----
   const [entities, setEntities] = useState<Entity[]>([]);
@@ -118,7 +118,6 @@ function AppShell() {
   const [sessionCache, setSessionCache] = useState<Record<string, SessionInfo>>({});
 
   // ---- debug panel ----
-  const [debugEvents, setDebugEvents] = useState<StreamEvent[]>([]);
   // On phones the debug panel is an overlay that starts closed; the docked
   // desktop state is remembered separately.
   const isMobile = useIsMobile();
@@ -137,37 +136,44 @@ function AppShell() {
     localStorage.setItem("debugPanelWidth", String(debugWidth));
   }, [debugWidth]);
 
-  const handleDebugEvent = useCallback((event: StreamEvent) => {
-    setDebugEvents((prev) => [...prev.slice(-499), event]);
-  }, []);
+  const resizeBy = (delta: number) =>
+    setDebugWidth((width) => Math.max(240, Math.min(window.innerWidth * 0.5, width + delta)));
 
-  const startResize = useCallback(
-    (e: React.MouseEvent) => {
-      e.preventDefault();
-      const startX = e.clientX;
-      const startWidth = debugWidth;
-      const onMove = (move: MouseEvent) => {
-        const next = Math.max(
-          240,
-          Math.min(window.innerWidth * 0.5, startWidth + (startX - move.clientX))
-        );
-        setDebugWidth(next);
-      };
-      const onUp = () => {
-        document.removeEventListener("mousemove", onMove);
-        document.removeEventListener("mouseup", onUp);
-      };
-      document.addEventListener("mousemove", onMove);
-      document.addEventListener("mouseup", onUp);
-    },
-    [debugWidth]
-  );
+  // Pointer capture keeps the drag going outside the thin handle.
+  const handleResizeDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) resizeBy(-e.movementX);
+  };
+  const handleResizeKey = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowLeft") resizeBy(16);
+    else if (e.key === "ArrowRight") resizeBy(-16);
+  };
 
   // ---- routing ----
   const entityType = SECTION_TYPE[section];
   const selectedEntity =
     entityType && subId ? entities.find((e) => e.type === entityType && e.id === subId) : undefined;
   const isEntityPage = Boolean(selectedEntity);
+  const session = selectedEntity && sessionCache[selectedEntity.id];
+
+  const chat = useChat(session?.id);
+  const workflowRun = useWorkflowRun(
+    selectedEntity?.type === "workflow" ? selectedEntity.id : undefined
+  );
+  const debugEvents = selectedEntity?.type === "workflow" ? workflowRun.events : chat.events;
+  const clearDebugEvents = () => {
+    if (selectedEntity?.type === "workflow") clearWorkflowEvents(selectedEntity.id);
+    else if (session) clearEvents(session.id);
+  };
+
+  // ---- connection ----
+  const isServerReachable = useServerStatus(() => {
+    refreshHealth();
+    refreshEntities();
+    refreshMcpServers();
+    if (session) loadChat(session.id).catch(() => {});
+    setReconnects((count) => count + 1);
+  });
+  const [reconnects, setReconnects] = useState(0);
 
   // "/" is the Overview landing page. Section routes list their entities
   // rather than silently redirecting into an arbitrary one.
@@ -175,34 +181,26 @@ function AppShell() {
     if (!section) navigate("/overview", { replace: true });
   }, [section]);
 
-  // Ensure a session exists for the routed entity; clear debug on change
+  // Ensure a session exists for the routed entity
   useEffect(() => {
-    setDebugEvents([]);
-    if (!selectedEntity || selectedEntity.type === "workflow") return;
-    if (sessionCache[selectedEntity.id]) return;
+    if (!selectedEntity || selectedEntity.type === "workflow" || session) return;
     let cancelled = false;
     apiClient
       .getOrCreateSession(selectedEntity.id, selectedEntity.type)
-      .then((session) => {
+      .then((created) => {
         if (!cancelled) {
-          setSessionCache((prev) => ({ ...prev, [selectedEntity.id]: session }));
+          setSessionCache((prev) => ({ ...prev, [selectedEntity.id]: created }));
         }
       })
       .catch((e) => console.error("Failed to load session:", e));
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedEntity?.id]);
+  }, [selectedEntity, session, reconnects]);
 
-  const handleSessionChange = useCallback(
-    (session: SessionInfo) => {
-      if (selectedEntity) {
-        setSessionCache((prev) => ({ ...prev, [selectedEntity.id]: session }));
-      }
-    },
-    [selectedEntity]
-  );
+  const handleSessionChange = useCallback((next: SessionInfo) => {
+    setSessionCache((prev) => ({ ...prev, [next.entity_id]: next }));
+  }, []);
 
   const handleExampleLoaded = useCallback(
     async (entity: Entity) => {
@@ -247,6 +245,11 @@ function AppShell() {
     }
   }
 
+  const pageTitle = [...crumbs].reverse().map((crumb) => crumb.label);
+  useEffect(() => {
+    document.title = [...pageTitle, "PicoAgents"].join(" - ");
+  });
+
   // ---- content ----
   const renderContent = () => {
     if (entitiesLoading && entityType) {
@@ -264,7 +267,7 @@ function AppShell() {
         <EmptyState
           icon={SearchX}
           title="Failed to load entities"
-            className="px-4"
+          className="px-4"
           description={loadError}
           action={
             <Button variant="outline" size="sm" onClick={refreshEntities}>
@@ -280,7 +283,7 @@ function AppShell() {
         <EmptyState
           icon={SearchX}
           title="Not found"
-            className="px-4"
+          className="px-4"
           description={`No ${entityType} named "${subId}" is loaded. It may have been removed.`}
           action={
             <Button variant="outline" size="sm" onClick={() => navigate(`/${section}`)}>
@@ -305,31 +308,16 @@ function AppShell() {
       );
     }
 
-    if (selectedEntity?.type === "agent") {
-      return (
-        <AgentView
-          selectedAgent={selectedEntity as AgentInfo}
-          currentSession={sessionCache[selectedEntity.id]}
-          onSessionChange={handleSessionChange}
-          onDebugEvent={handleDebugEvent}
-        />
-      );
-    }
-    if (selectedEntity?.type === "orchestrator") {
-      return (
-        <OrchestratorView
-          selectedOrchestrator={selectedEntity as OrchestratorInfo}
-          currentSession={sessionCache[selectedEntity.id]}
-          onSessionChange={handleSessionChange}
-          onDebugEvent={handleDebugEvent}
-        />
-      );
-    }
     if (selectedEntity?.type === "workflow") {
+      return <WorkflowView key={selectedEntity.id} workflow={selectedEntity} />;
+    }
+    if (selectedEntity) {
       return (
-        <WorkflowView
-          selectedWorkflow={selectedEntity as WorkflowInfo}
-          onDebugEvent={handleDebugEvent}
+        <ChatView
+          key={selectedEntity.id}
+          entity={selectedEntity}
+          session={session}
+          onSessionChange={handleSessionChange}
         />
       );
     }
@@ -346,7 +334,7 @@ function AppShell() {
       case "gallery":
         return <ExamplesGallery onExampleLoaded={handleExampleLoaded} />;
       case "history":
-        return <RunsView selectedRunId={subId} entities={entities} />;
+        return <RunsView key={reconnects} selectedRunId={subId} entities={entities} />;
       case "evaluation":
         return <EvalView tab={subId || "runs"} />;
       case "mcp":
@@ -359,13 +347,36 @@ function AppShell() {
             onAddOpenChange={setMcpAddOpen}
           />
         );
+      case undefined:
+        return null; // about to be redirected to the overview
       default:
-        return null;
+        return (
+          <EmptyState
+            icon={SearchX}
+            title="Page not found"
+            className="px-4"
+            description={`There is nothing at "/${segs.join("/")}".`}
+            action={
+              <Button variant="outline" size="sm" onClick={() => navigate("/overview")}>
+                Go to overview
+              </Button>
+            }
+          />
+        );
     }
   };
 
+  const mainRef = useRef<HTMLElement>(null);
+
   return (
     <SidebarProvider>
+      <button
+        type="button"
+        className="sr-only rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:px-3 focus:py-2"
+        onClick={() => mainRef.current?.focus()}
+      >
+        Skip to content
+      </button>
       <AppSidebar
         segments={segs}
         entities={entities}
@@ -386,25 +397,52 @@ function AppShell() {
             isMobile ? setMobileDebugOpen((o) => !o) : setDebugOpen((o) => !o)
           }
         />
+        {!isServerReachable && (
+          <div
+            role="alert"
+            className="flex shrink-0 items-center gap-2 border-b border-warning/40 bg-warning/10 px-4 py-2 text-sm"
+          >
+            <WifiOff className="size-4 shrink-0 text-warning" />
+            The PicoAgents server is not responding. This page reconnects when it is back.
+          </div>
+        )}
         <div className="relative flex min-h-0 flex-1">
-          <div className="min-w-0 flex-1 overflow-hidden">{renderContent()}</div>
+          <main ref={mainRef} tabIndex={-1} className="min-w-0 flex-1 overflow-hidden outline-none">
+            <ErrorBoundary key={segs.join("/")}>{renderContent()}</ErrorBoundary>
+          </main>
           {isEntityPage && isMobile && mobileDebugOpen && (
-            <div className="absolute inset-0 z-20 bg-background">
-              <DebugPanel events={debugEvents} onClear={() => setDebugEvents([])} />
-            </div>
+            <aside aria-label="Debug panel" className="absolute inset-0 z-20 bg-background">
+              <DebugPanel
+                events={debugEvents}
+                onClear={clearDebugEvents}
+                onClose={() => setMobileDebugOpen(false)}
+              />
+            </aside>
           )}
           {isEntityPage && !isMobile && debugOpen && (
-            <>
+            <aside aria-label="Debug panel" className="flex shrink-0">
               <div
-                className="group relative w-1 shrink-0 cursor-col-resize bg-border hover:bg-accent"
-                onMouseDown={startResize}
-                onDoubleClick={() => setDebugOpen(false)}
-                title="Drag to resize · double-click to close"
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Debug panel width"
+                aria-valuenow={Math.round(debugWidth)}
+                aria-valuemin={240}
+                aria-valuemax={Math.round(window.innerWidth * 0.5)}
+                tabIndex={0}
+                className="relative w-px shrink-0 cursor-col-resize touch-none bg-border outline-none after:absolute after:inset-y-0 after:-left-1.5 after:w-3 hover:bg-ring focus-visible:bg-ring focus-visible:ring-2 focus-visible:ring-ring"
+                onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+                onPointerMove={handleResizeDrag}
+                onKeyDown={handleResizeKey}
+                title="Drag, or use the arrow keys, to resize"
               />
               <div className="shrink-0" style={{ width: debugWidth }}>
-                <DebugPanel events={debugEvents} onClear={() => setDebugEvents([])} />
+                <DebugPanel
+                  events={debugEvents}
+                  onClear={clearDebugEvents}
+                  onClose={() => setDebugOpen(false)}
+                />
               </div>
-            </>
+            </aside>
           )}
         </div>
         <ConfirmDialog

@@ -20,7 +20,7 @@ interface EmptyStateProps {
 export function EmptyState({ icon: Icon, title, description, action, className }: EmptyStateProps) {
   return (
     <div className={cn("flex flex-col items-start gap-2 py-10", className)}>
-      <Icon className="size-7 text-muted-foreground/50" />
+      <Icon className="size-7 text-muted-foreground" />
       <div>
         <div className="text-sm font-medium">{title}</div>
         {description && <div className="mt-0.5 max-w-md text-sm text-muted-foreground">{description}</div>}

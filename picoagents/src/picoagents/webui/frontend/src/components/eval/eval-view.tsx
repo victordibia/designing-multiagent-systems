@@ -22,6 +22,7 @@ export function EvalView({ tab }: { tab: string }) {
         description="Datasets, evaluation targets, and batch evaluation runs."
         actions={
           <SegmentedControl
+            label="Evaluation section"
             value={active}
             onValueChange={(next) => navigate(`/evaluation/${next}`)}
             options={[

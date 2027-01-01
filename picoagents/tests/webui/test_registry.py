@@ -92,6 +92,18 @@ def test_register_agent() -> None:
     assert entity_info.source == "memory"
 
 
+def test_registered_entities_keep_their_example_tasks() -> None:
+    """serve(entities=[...]) shows the same example tasks as a scanned folder."""
+    registry = EntityRegistry()
+    agent, orchestrator = MockAgent(), MockOrchestrator()
+    agent.example_tasks = ["Ask about the weather"]
+    registry.register_entity("agent", agent)
+    registry.register_entity("orchestrator", orchestrator)
+
+    assert registry.get_entity_info("agent").example_tasks == ["Ask about the weather"]
+    assert registry.get_entity_info("orchestrator").example_tasks == []
+
+
 def test_register_orchestrator() -> None:
     """Test registering an in-memory orchestrator."""
     registry = EntityRegistry()

@@ -7,7 +7,8 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Field } from "@/components/ui/field";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { FlaskConical } from "lucide-react";
 import { mcpApiClient } from "@/services/mcp-api";
 import type { AddServerPayload, McpPreset } from "@/types/mcp";
@@ -15,7 +16,7 @@ import type { AddServerPayload, McpPreset } from "@/types/mcp";
 interface AddServerDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onAdded: () => void;
+  onAdded: (serverId: string) => void;
 }
 
 export function AddServerDialog({ open, onOpenChange, onAdded }: AddServerDialogProps) {
@@ -41,8 +42,8 @@ export function AddServerDialog({ open, onOpenChange, onAdded }: AddServerDialog
     setError(null);
     try {
       await mcpApiClient.addServer(payload);
-      onAdded();
       onOpenChange(false);
+      onAdded(payload.server_id);
       setServerId("");
       setCommand("");
       setArgsText("");
@@ -86,15 +87,16 @@ export function AddServerDialog({ open, onOpenChange, onAdded }: AddServerDialog
       <DialogHeader onClose={() => onOpenChange(false)}>
         <DialogTitle>Add MCP server</DialogTitle>
       </DialogHeader>
-      <DialogContent className="p-4 w-[480px] max-w-[90vw] space-y-4 overflow-auto max-h-[80vh]">
+      <DialogContent className="space-y-4 p-4">
         {presets.length > 0 && (
           <div className="space-y-1.5">
-            <Label className="text-xs">Lab presets</Label>
+            <h3 className="text-xs font-medium">Lab presets</h3>
             <div className="grid gap-1.5">
               {presets.map((preset) => (
                 <button
                   key={preset.server_id}
-                  className="flex items-start gap-2 rounded border border-border px-2 py-1.5 text-left text-xs hover:bg-muted/50"
+                  type="button"
+                  className="flex min-w-0 items-start gap-2 rounded border border-border px-2 py-1.5 text-left text-xs outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
                   disabled={submitting}
                   onClick={() =>
                     submit({
@@ -112,7 +114,7 @@ export function AddServerDialog({ open, onOpenChange, onAdded }: AddServerDialog
                     <span className="font-mono font-medium">{preset.server_id}</span>{" "}
                     <span className="text-muted-foreground">{preset.description}</span>
                     {preset.note && (
-                      <span className="mt-0.5 block font-mono text-[11px] text-warning">
+                      <span className="mt-0.5 block font-mono text-xs text-warning [overflow-wrap:anywhere]">
                         {preset.note}
                       </span>
                     )}
@@ -123,85 +125,90 @@ export function AddServerDialog({ open, onOpenChange, onAdded }: AddServerDialog
           </div>
         )}
 
-        <div className="space-y-3">
-          <div className="flex gap-2">
-            {(["stdio", "streamable-http"] as const).map((t) => (
-              <Button
-                key={t}
-                size="sm"
-                variant={transport === t ? "default" : "outline"}
-                onClick={() => setTransport(t)}
-              >
-                {t}
-              </Button>
-            ))}
-          </div>
+        <form
+          noValidate
+          className="space-y-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            submitForm();
+          }}
+        >
+          <SegmentedControl
+            label="Transport"
+            value={transport}
+            onValueChange={setTransport}
+            options={[
+              { value: "stdio", label: "Command (stdio)" },
+              { value: "streamable-http", label: "URL (streamable HTTP)" },
+            ]}
+          />
 
-          <div className="space-y-1">
-            <Label className="text-xs">Server id</Label>
-            <Input
+          <Field label="Server id">
+<Input
               className="h-8 text-xs"
+              data-autofocus
               placeholder="my-server"
               value={serverId}
               onChange={(e) => setServerId(e.target.value)}
             />
-          </div>
+</Field>
 
           {transport === "stdio" ? (
             <>
-              <div className="space-y-1">
-                <Label className="text-xs">Command</Label>
-                <Input
+              <Field label="Command">
+<Input
                   className="h-8 text-xs font-mono"
                   placeholder="python"
                   value={command}
                   onChange={(e) => setCommand(e.target.value)}
                 />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Arguments (space-separated)</Label>
-                <Input
+</Field>
+              <Field label="Arguments (space-separated)">
+<Input
                   className="h-8 text-xs font-mono"
                   placeholder="path/to/server.py"
                   value={argsText}
                   onChange={(e) => setArgsText(e.target.value)}
                 />
-              </div>
+</Field>
             </>
           ) : (
             <>
-              <div className="space-y-1">
-                <Label className="text-xs">URL</Label>
-                <Input
+              <Field label="URL">
+<Input
                   className="h-8 text-xs font-mono"
                   placeholder="http://localhost:8000/mcp"
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                 />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Headers (JSON, optional)</Label>
-                <Input
+</Field>
+              <Field label="Headers (JSON, optional)">
+<Input
                   className="h-8 text-xs font-mono"
                   placeholder='{"Authorization": "Bearer ..."}'
                   value={headersText}
                   onChange={(e) => setHeadersText(e.target.value)}
                 />
-              </div>
+</Field>
             </>
           )}
 
-          {error && <p className="text-xs text-destructive">{error}</p>}
+          {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
 
           <div className="flex justify-end gap-2">
-            <Button size="sm" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+            >
               Cancel
             </Button>
-            <Button size="sm" onClick={submitForm} disabled={submitting}>
+            <Button type="submit" size="sm" disabled={submitting}>
               Add server
             </Button>
           </div>
-        </div>
+        </form>
       </DialogContent>
     </Dialog>
   );
