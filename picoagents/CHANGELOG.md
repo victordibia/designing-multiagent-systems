@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Microsoft Agent Framework examples.** The seven samples in `examples/frameworks/agent-framework` used the 2025 beta API and failed to import on current releases. They now run on `agent-framework` 1.x (tested with 1.29.0).
+
 ## [0.6.0] - 2027-01-01
 
 ### Fixed
