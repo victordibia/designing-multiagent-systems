@@ -103,7 +103,8 @@ frameworks = [
     # Google ADK
     "google-adk>=0.1.0",
     # Microsoft Agent Framework
-    "agent-framework[azure]>=0.1.0",
+    # Needs Python 3.11+, so it is skipped on 3.10
+    "agent-framework>=1.29,<2; python_version >= '3.11'",
     # Anthropic Claude Agent SDK
     "claude-agent-sdk>=0.1.0",
     # Common dependencies

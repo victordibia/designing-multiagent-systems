@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Microsoft Agent Framework course samples.** The samples in `course/samples/*/agent_framework` used the 2025 beta API and failed to import on current releases. They now run on `agent-framework` 1.x (tested with 1.29.0).
+- **The `frameworks` extra.** It named an `azure` extra that `agent-framework` 1.x does not have, and allowed the old beta. It now asks for `agent-framework>=1.29,<2`, and skips it on Python 3.10, which 1.x does not support.
+
 ## [0.6.0] - 2027-01-01
 
 ### Fixed

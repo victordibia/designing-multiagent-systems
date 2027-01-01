@@ -3,6 +3,15 @@
 
 Helps developers migrate code from other frameworks (AutoGen, Semantic Kernel, LangChain)
 to Microsoft Agent Framework by providing relevant samples and migration guidance.
+
+Prerequisites:
+    - pip install "agent-framework>=1.29,<2"  (tested with 1.29.0, Python 3.11+)
+    - Set AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY and AZURE_OPENAI_MODEL
+      (your deployment name)
+    - DevUI prints an access token at startup; paste it into the page when asked
+
+The index.json in this folder lists the October 2025 samples, which have since moved
+upstream, so fetch_sample cannot download them. Run indexer.py to rebuild the index.
 """
 
 import json
@@ -11,8 +20,8 @@ from pathlib import Path
 from typing import Annotated
 from urllib.request import urlopen
 
-from agent_framework import ChatAgent
-from agent_framework.azure import AzureOpenAIChatClient
+from agent_framework import Agent
+from agent_framework.openai import OpenAIChatCompletionClient
 
 # Index file location (same directory as this script)
 INDEX_FILE = Path(__file__).parent / "index.json"
@@ -435,12 +444,13 @@ def build_agent_instructions() -> str:
 
 
 # Agent instance following Agent Framework conventions
-agent = ChatAgent(
+agent = Agent(
     name="MigrationAssistant",
     description="A helpful agent that assists developers in migrating their code to Microsoft Agent Framework",
     instructions=build_agent_instructions(),
-    chat_client=AzureOpenAIChatClient(
-        api_key=os.environ.get("AZURE_OPENAI_API_KEY", ""),
+    client=OpenAIChatCompletionClient(
+        model=os.environ.get("AZURE_OPENAI_MODEL", "gpt-4.1-mini"),
+        azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
     ),
     tools=[get_samples, fetch_sample],
 )
