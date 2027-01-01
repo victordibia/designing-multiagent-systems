@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "picoagents"
-version = "0.5.0"
+version = "0.6.0"
 description = "A minimal multi-agent framework for educational purposes"
 readme = "README.md"
 license = "MIT"
@@ -22,29 +22,32 @@ classifiers = [
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
+# CI tests these minimums together (the "lowest" job), so raise them when it fails.
 dependencies = [
-    "pydantic>=2.0.0",
+    "pydantic>=2.11",
     "openai>=1.107.1,<4",
-    "typing-extensions>=4.0.0",
-    "requests>=2.25.0",
+    "typing-extensions>=4.12",
+    "requests>=2.31",
 ]
 
 [project.optional-dependencies]
 persist = [
-    "sqlmodel>=0.0.16",
+    "sqlmodel>=0.0.24",
     "aiosqlite>=0.20.0",
-    "greenlet>=3.0",
+    "greenlet>=3.1",
 ]
 web = [
-    "fastapi>=0.100.0",
-    "uvicorn[standard]>=0.23.0",
-    "python-multipart>=0.0.6",
-    "sqlmodel>=0.0.16",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "python-multipart>=0.0.9",
+    "sqlmodel>=0.0.24",
     "aiosqlite>=0.20.0",
-    "greenlet>=3.0",
+    "greenlet>=3.1",
 ]
 computer-use = [
     "playwright>=1.40.0", 
@@ -53,6 +56,8 @@ computer-use = [
 ]
 rag = [
     "chromadb>=0.4.0",
+    # chromadb 1.5.9 fails to embed text with tokenizers 1.0
+    "tokenizers<1",
     "sentence-transformers>=2.2.0",
 ]
 otel = [

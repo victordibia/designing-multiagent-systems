@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2027-01-01
+
 ### Fixed
 
 - **Tools failed on the default model.** `gpt-6-luna` rejects tools on Chat Completions unless `reasoning_effort` is `none`, and the clients never sent it. Both the OpenAI and Azure clients now send `none` when a request has tools and the model requires it (`gpt-6-luna`, `gpt-6-sol`, `gpt-6.1-terra`). A `reasoning_effort` you pass is left alone.
@@ -35,7 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `AgentConfig` and the WebUI evaluation judge default to `gpt-6-luna` instead of `gpt-4o-mini`, which shuts down 2027-01-14.
 - **Default models.** OpenAI and Azure OpenAI clients default to `gpt-6-luna` (OpenAI's listed replacement for `gpt-4.1-mini`, which shuts down 2027-01-14). The Anthropic client defaults to `claude-sonnet-5-5` (`claude-sonnet-4-5` retires 2026-11-30). Pass `model=` to keep an older id. Azure users need a deployment named for the new default or must pass `azure_deployment=`.
-- `openai` is pinned to `>=1.107.1,<4` instead of `==1.107.1`; the suite passes on 1.107.1 and 3.57.0.
+- `openai` is pinned to `>=1.107.1,<4` instead of `==1.107.1`; the suite passes on 1.107.1 and 3.77.0.
+- **Higher minimum versions** for `pydantic`, `sqlmodel`, `fastapi`, `uvicorn`, `greenlet`, `requests`, `typing-extensions` and `python-multipart`, set to a combination that passes the full suite. Some combinations allowed before failed, such as `pydantic` 2.10 with `sqlmodel` 0.0.24.
+- `picoagents[rag]` requires `tokenizers<1`. `chromadb` 1.5.9 cannot embed text with `tokenizers` 1.0.
 - Anthropic price table gains `claude-opus-5-5` and `claude-haiku-5-5` rows.
 - **BREAKING**: `MCPClientManager.get_session()` is now `get_client()`, with no alias. The method returns an `mcp.client.Client`, and the 2026-07-28 protocol has no sessions, so the old name described something the protocol removed. Callers that used the `get_client` alias added in 0.5.0 are unaffected.
 
@@ -43,7 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **WebUI on phones.** Below 768px the sidebar is an off-canvas drawer that closes on navigation and the debug panel is a closed-by-default overlay, so the content column no longer collapses to a few words per line.
 - Orchestrator runs in the WebUI stream verbose events (`agent_selection`, `agent_execution_start`, `agent_execution_complete`), so the debug panel shows which agent is speaking.
-- GitHub Actions workflow running the test suite on Python 3.10, 3.11 and 3.12.
+- GitHub Actions: the test suite on Python 3.10 to 3.14 with the MCP and OpenTelemetry extras, on the oldest allowed dependencies, and against the built package. No API keys are needed. A release workflow publishes to PyPI.
 - `tests/test_pricing_and_usage.py` covering the fixes above.
 
 ## [0.5.0] - 2026-08-10
