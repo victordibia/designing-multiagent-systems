@@ -2,8 +2,10 @@
 Workflow steps for data visualization - each function is independently testable.
 """
 
+import builtins
 import json
 import os
+import re
 import signal
 from datetime import datetime
 from pathlib import Path
@@ -229,6 +231,31 @@ CRITICAL: Only use column names that actually exist in the dataset: {list(data_r
     return result
 
 
+def extract_code(reply: str) -> str:
+    """Return the code in a model reply, without markdown fences or commentary."""
+    blocks = re.findall(r"```(?:python|py)?[ \t]*\n(.*?)```", reply, re.DOTALL)
+    return "\n".join(blocks) if blocks else reply
+
+
+ALLOWED_MODULES = {"pandas", "matplotlib", "seaborn", "numpy"}
+ALLOWED_BUILTINS = (
+    "abs all any bool dict enumerate filter float int isinstance len list map max "
+    "min print range reversed round set sorted str sum tuple zip "
+    "Exception KeyError TypeError ValueError"
+).split()
+
+
+def _import_allowed(name: str, *args: Any, **kwargs: Any) -> Any:
+    """Let generated code import the plotting libraries and nothing else."""
+    if name.split(".")[0] not in ALLOWED_MODULES:
+        raise ImportError(f"Import of '{name}' is not allowed")
+    return builtins.__import__(name, *args, **kwargs)
+
+
+SAFE_BUILTINS = {n: getattr(builtins, n) for n in ALLOWED_BUILTINS}
+SAFE_BUILTINS["__import__"] = _import_allowed
+
+
 def validate_code_safety(code: str) -> List[str]:
     """Basic safety validation for generated code."""
     issues = []
@@ -344,7 +371,7 @@ Generate clean, executable code that creates a meaningful visualization.
             )
 
             # Parse the response to extract code
-            code_text = response.message.content
+            code_text = extract_code(response.message.content)
 
             # Create GeneratedCode object manually
             code = GeneratedCode(
@@ -416,7 +443,7 @@ async def execute_visualization_codes(
                 "plt": plt,
                 "sns": sns,
                 "np": np,
-                "__builtins__": {},  # Restrict built-ins for security
+                "__builtins__": SAFE_BUILTINS,
             }
 
             # Combine imports and code
@@ -434,11 +461,11 @@ async def execute_visualization_codes(
                 exec(full_code, safe_globals)
                 chart = safe_globals.get("chart")
 
-                if chart or plt.get_fignums():  # Check if plot was created
+                if chart is not None or plt.get_fignums():  # Check if plot was created
                     # Save chart
                     output_file = output_dir / f"chart_{code_obj.goal_index}.png"
 
-                    if chart and hasattr(chart, "savefig"):
+                    if hasattr(chart, "savefig"):
                         chart.savefig(output_file, dpi=150, bbox_inches="tight")
                     else:
                         plt.savefig(output_file, dpi=150, bbox_inches="tight")
@@ -463,6 +490,9 @@ async def execute_visualization_codes(
         except Exception as e:
             execution_errors.append(f"Goal {code_obj.goal_index}: {str(e)}")
             plt.close("all")
+
+    for error in execution_errors:
+        print(f"✗ {error}")
 
     # Generate summary report
     report_content = f"""# Data Visualization Report

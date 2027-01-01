@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`PythonREPLTool` ignored its `workspace`.** Code now runs in the workspace folder, so it can open files the agent wrote there.
 - **The Azure client assumed `gpt-6-luna` when only `azure_deployment` was given.** `model` now defaults to the deployment name.
 - **`picoagents --version` always printed 0.1.0.** It now prints the installed version.
-- **Examples.** The memory examples pass the Azure endpoint, the evaluation examples use the current `EvalRunner` arguments and the `Task`/`RunTrajectory` names, and the optimization example no longer sends `temperature`, which reasoning models reject. Examples on the OpenAI client use `gpt-6-luna`.
+- **Examples.** The memory examples pass the Azure endpoint, the evaluation examples use the current `EvalRunner` arguments and the `Task`/`RunTrajectory` names, and the optimization example no longer sends `temperature`, which reasoning models reject. Examples on the OpenAI client use `gpt-6-luna`, and Claude examples use `claude-sonnet-5-5` because `claude-sonnet-4-5` is retired. The data visualization workflow draws its charts: it ran the markdown around the code and blocked its own imports. The browser example has enough actions to finish its task, and the `examples` extra includes `seaborn`.
 - **WebUI runs never reached the History page.** The web interface streamed agent and orchestrator runs without saving them, so History and the Overview's recent activity stayed empty however much you ran. The execution engine now saves every completed run through the persistence store, the same way `persist=True` does for `run()`.
 - **WebUI run timestamps were hours off.** `AgentResponse.timestamp` is naive local time, and the store stamped it as UTC, so a run made a minute ago showed as "8h ago" west of Greenwich. Naive timestamps are now read as local time and converted.
 - **History detail showed "No messages" for agent runs.** The page read `response.messages`, which only orchestrator runs have; agent runs keep theirs in `response.context.messages`. Both are read.
@@ -43,6 +43,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `picoagents[rag]` requires `tokenizers<1`. `chromadb` 1.5.9 cannot embed text with `tokenizers` 1.0.
 - Anthropic price table gains `claude-opus-5-5` and `claude-haiku-5-5` rows.
 - **BREAKING**: `MCPClientManager.get_session()` is now `get_client()`, with no alias. The method returns an `mcp.client.Client`, and the 2026-07-28 protocol has no sessions, so the old name described something the protocol removed. Callers that used the `get_client` alias added in 0.5.0 are unaffected.
+
+### Removed
+
+- The GitHub Models example and README section. GitHub [retired the service](https://docs.github.com/en/github-models) on 2026-07-30. Any other OpenAI-compatible server works through `base_url`.
 
 ### Added
 

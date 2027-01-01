@@ -91,6 +91,7 @@ anthropic = [
 ]
 examples = [
     "matplotlib",
+    "seaborn",
     "yfinance",
     "python-dotenv",
 ]

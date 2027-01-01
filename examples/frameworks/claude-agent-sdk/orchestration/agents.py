@@ -94,7 +94,7 @@ async def multi_agent_example():
 
     # Configure options with custom agents
     options = ClaudeAgentOptions(
-        model="claude-sonnet-4-5",
+        model="claude-sonnet-5-5",
         system_prompt=(
             "You are a senior software engineer with access to specialized "
             "agents. Delegate tasks to the appropriate agent based on their "
@@ -171,7 +171,7 @@ async def hook_based_routing():
 
     # Define hook-based options (conceptual)
     options_with_hooks = ClaudeAgentOptions(
-        model="claude-sonnet-4-5",
+        model="claude-sonnet-5-5",
         system_prompt="You are a helpful assistant.",
         hooks={
             "PreToolUse": [
@@ -195,7 +195,7 @@ async def simple_delegation():
     print("\n=== Simple Delegation Pattern ===\n")
 
     options = ClaudeAgentOptions(
-        model="claude-sonnet-4-5",
+        model="claude-sonnet-5-5",
         system_prompt=(
             "You are a project coordinator. When asked to perform specialized "
             "tasks, describe what a specialist would do and provide the output "

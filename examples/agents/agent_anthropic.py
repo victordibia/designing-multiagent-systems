@@ -51,7 +51,7 @@ async def main():
         description="A travel planning assistant",
         instructions="You are a helpful travel assistant with access to weather and flight information.",
         model_client=AnthropicChatCompletionClient(
-            model="claude-sonnet-4-5",  # Supports all features
+            model="claude-sonnet-5-5",  # Supports all features
             api_key=os.getenv("ANTHROPIC_API_KEY")
         ),
         tools=[get_weather, get_flight_info],
@@ -79,7 +79,7 @@ async def main():
         description="A travel recommendation agent",
         instructions="You are a travel expert. Provide detailed recommendations for destinations.",
         model_client=AnthropicChatCompletionClient(
-            model="claude-sonnet-4-5",  # Required for structured outputs
+            model="claude-sonnet-5-5",  # Required for structured outputs
             api_key=os.getenv("ANTHROPIC_API_KEY")
         ),
         output_format=TravelRecommendation
