@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Streaming left the connection half read.** The OpenAI and Azure clients stopped at the usage chunk, before the API closed the stream, which could print `aclose(): asynchronous generator is already running`. They now read to the end.
 - **`PythonREPLTool` ignored its `workspace`.** Code now runs in the workspace folder, so it can open files the agent wrote there.
 - **The Azure client assumed `gpt-6-luna` when only `azure_deployment` was given.** `model` now defaults to the deployment name.
+- **`picoagents --version` always printed 0.1.0.** It now prints the installed version.
 - **Examples.** The memory examples pass the Azure endpoint, the evaluation examples use the current `EvalRunner` arguments and the `Task`/`RunTrajectory` names, and the optimization example no longer sends `temperature`, which reasoning models reject. Examples on the OpenAI client use `gpt-6-luna`.
 - **WebUI runs never reached the History page.** The web interface streamed agent and orchestrator runs without saving them, so History and the Overview's recent activity stayed empty however much you ran. The execution engine now saves every completed run through the persistence store, the same way `persist=True` does for `run()`.
 - **WebUI run timestamps were hours off.** `AgentResponse.timestamp` is naive local time, and the store stamped it as UTC, so a run made a minute ago showed as "8h ago" west of Greenwich. Naive timestamps are now read as local time and converted.
