@@ -10,8 +10,8 @@ that wrap agent execution and function calls.
 Run: python examples/frameworks/agent-framework/agents/middleware.py
 
 Prerequisites:
-    - pip install agent-framework[azure]
-    - Set AZURE_OPENAI_ENDPOINT environment variable
+    - pip install "agent-framework>=1.29,<2"
+    - Set AZURE_OPENAI_ENDPOINT and AZURE_OPENAI_MODEL (your deployment name)
     - Run `az login` for authentication
 """
 
@@ -25,10 +25,14 @@ from typing import Callable, Awaitable
 from agent_framework import (
     agent_middleware,
     function_middleware,
-    AgentRunContext,
+    Agent,
+    AgentContext,
+    AgentResponse,
     FunctionInvocationContext,
+    Message,
+    MiddlewareTermination,
 )
-from agent_framework.azure import AzureOpenAIChatClient
+from agent_framework.openai import OpenAIChatCompletionClient
 from azure.identity.aio import DefaultAzureCredential
 
 
@@ -76,8 +80,8 @@ def calculate(expression: str) -> str:
 
 @agent_middleware
 async def logging_middleware(
-    context: AgentRunContext,
-    next: Callable[[AgentRunContext], Awaitable[None]],
+    context: AgentContext,
+    call_next: Callable[[], Awaitable[None]],
 ) -> None:
     """
     Logging Middleware - Logs agent execution timing.
@@ -88,7 +92,7 @@ async def logging_middleware(
     print(f"[{agent_name}] Starting agent execution")
     start_time = time.time()
 
-    await next(context)
+    await call_next()
 
     elapsed = time.time() - start_time
     print(f"[{agent_name}] Completed in {elapsed:.2f}s")
@@ -97,7 +101,7 @@ async def logging_middleware(
 @function_middleware
 async def function_logging_middleware(
     context: FunctionInvocationContext,
-    next: Callable[[FunctionInvocationContext], Awaitable[None]],
+    call_next: Callable[[], Awaitable[None]],
 ) -> None:
     """
     Function Logging Middleware - Logs each function/tool call.
@@ -106,7 +110,7 @@ async def function_logging_middleware(
     print(f"  [Tool] Calling: {func_name}")
     start_time = time.time()
 
-    await next(context)
+    await call_next()
 
     elapsed = time.time() - start_time
     print(f"  [Tool] {func_name} completed in {elapsed:.3f}s")
@@ -114,8 +118,8 @@ async def function_logging_middleware(
 
 @agent_middleware
 async def security_middleware(
-    context: AgentRunContext,
-    next: Callable[[AgentRunContext], Awaitable[None]],
+    context: AgentContext,
+    call_next: Callable[[], Awaitable[None]],
 ) -> None:
     """
     Security Middleware - Blocks potentially malicious input.
@@ -135,25 +139,24 @@ async def security_middleware(
             for pattern in malicious_patterns:
                 if re.search(pattern, message.text, re.IGNORECASE):
                     # Block by setting result directly without calling LLM
-                    from agent_framework import ChatResponse, ChatMessage, Role
-                    context.result = ChatResponse(
+                    context.result = AgentResponse(
                         messages=[
-                            ChatMessage(
-                                role=Role.ASSISTANT,
-                                text="I cannot process this request due to security concerns."
+                            Message(
+                                role="assistant",
+                                contents=["I cannot process this request due to security concerns."],
                             )
                         ]
                     )
                     print(f"  [Security] BLOCKED: Detected malicious pattern")
-                    return  # Don't call next()
+                    return  # Don't call call_next()
 
-    await next(context)
+    await call_next()
 
 
 @function_middleware
 async def rate_limit_middleware(
     context: FunctionInvocationContext,
-    next: Callable[[FunctionInvocationContext], Awaitable[None]],
+    call_next: Callable[[], Awaitable[None]],
 ) -> None:
     """
     Rate Limit Middleware - Limits function calls per minute.
@@ -176,18 +179,17 @@ async def rate_limit_middleware(
 
     if len(rate_limit_middleware._call_times) >= max_calls_per_minute:
         context.result = "Rate limit exceeded. Please try again later."
-        context.terminate = True
         print(f"  [RateLimit] BLOCKED: Too many requests")
-        return
+        raise MiddlewareTermination  # Stop the tool loop
 
     rate_limit_middleware._call_times.append(current_time)
-    await next(context)
+    await call_next()
 
 
 @function_middleware
 async def production_guard_middleware(
     context: FunctionInvocationContext,
-    next: Callable[[FunctionInvocationContext], Awaitable[None]],
+    call_next: Callable[[], Awaitable[None]],
 ) -> None:
     """
     Production Guard Middleware - Prevents operations on protected resources.
@@ -195,21 +197,20 @@ async def production_guard_middleware(
     Example of function-level security middleware.
     """
     # Check function arguments for protected paths
-    args = context.arguments if hasattr(context, 'arguments') else {}
+    args = context.arguments
 
     # Check for protected path patterns in any string argument
     protected_patterns = ["production", "prod/", "/etc/", "system32"]
 
-    for key, value in (args.__dict__.items() if hasattr(args, '__dict__') else {}):
+    for key, value in args.items():
         if isinstance(value, str):
             for pattern in protected_patterns:
                 if pattern.lower() in value.lower():
                     context.result = f"Blocked: Cannot access protected resource"
-                    context.terminate = True
                     print(f"  [Guard] BLOCKED: Protected resource access attempted")
-                    return
+                    raise MiddlewareTermination  # Stop the tool loop
 
-    await next(context)
+    await call_next()
 
 
 # =============================================================================
@@ -224,13 +225,14 @@ async def demo_logging_middleware():
     print("=" * 60)
 
     async with DefaultAzureCredential() as credential:
-        client = AzureOpenAIChatClient(
+        client = OpenAIChatCompletionClient(
             credential=credential,
-            endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
-            deployment="gpt-4.1-mini",
+            azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
+            model=os.environ.get("AZURE_OPENAI_MODEL", "gpt-4.1-mini"),
         )
 
-        async with client.create_agent(
+        async with Agent(
+            client=client,
             name="WeatherAgent",
             instructions="You are a helpful weather assistant.",
             tools=[get_weather, get_current_time],
@@ -247,13 +249,14 @@ async def demo_security_middleware():
     print("=" * 60)
 
     async with DefaultAzureCredential() as credential:
-        client = AzureOpenAIChatClient(
+        client = OpenAIChatCompletionClient(
             credential=credential,
-            endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
-            deployment="gpt-4.1-mini",
+            azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
+            model=os.environ.get("AZURE_OPENAI_MODEL", "gpt-4.1-mini"),
         )
 
-        async with client.create_agent(
+        async with Agent(
+            client=client,
             name="SecureAgent",
             instructions="You are a helpful assistant.",
             tools=[calculate],
@@ -283,13 +286,14 @@ async def demo_rate_limit_middleware():
         rate_limit_middleware._call_times = []
 
     async with DefaultAzureCredential() as credential:
-        client = AzureOpenAIChatClient(
+        client = OpenAIChatCompletionClient(
             credential=credential,
-            endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
-            deployment="gpt-4.1-mini",
+            azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
+            model=os.environ.get("AZURE_OPENAI_MODEL", "gpt-4.1-mini"),
         )
 
-        async with client.create_agent(
+        async with Agent(
+            client=client,
             name="LimitedAgent",
             instructions="You are a calculator. Always use the calculate tool.",
             tools=[calculate],
@@ -314,8 +318,8 @@ Middleware Patterns in Agent Framework:
 
 Key Features:
 - Decorator-based registration
-- Control flow via next() callback
-- Can short-circuit by not calling next()
+- Control flow via call_next() callback
+- Can short-circuit by not calling call_next()
 - Can modify context.result to override responses
     """)
 

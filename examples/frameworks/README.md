@@ -26,7 +26,7 @@ frameworks/
 
 | Pattern | PicoAgents | Agent Framework | Google ADK | LangGraph |
 |---------|------------|-----------------|------------|-----------|
-| Basic agent with tools | `Agent` + function | `ChatAgent` + `@ai_function` | `Agent` + function | `create_react_agent` + `@tool` |
+| Basic agent with tools | `Agent` + function | `Agent` + `@tool` | `Agent` + function | `create_react_agent` + `@tool` |
 | Memory/context | `ListMemory` | `ContextProvider` | `ToolContext.state` | `MemorySaver` checkpointer |
 | Sequential workflow | `Workflow.chain()` | `SequentialBuilder` | `SequentialAgent` | `StateGraph` + edges |
 | Round-robin orchestration | `RoundRobinOrchestrator` | `WorkflowBuilder` (cyclic) | `LoopAgent` | `StateGraph` + conditional edges |
@@ -40,12 +40,13 @@ frameworks/
 ### Microsoft Agent Framework
 
 ```bash
-# Install agent-framework
-pip install agent-framework[azure]
+# Install agent-framework (tested with 1.29.0)
+pip install "agent-framework>=1.29,<2"
 
 # Set environment variables
 export AZURE_OPENAI_ENDPOINT="https://your-endpoint.openai.azure.com/"
 export AZURE_OPENAI_API_KEY="your-key"  # Or use Azure CLI auth
+export AZURE_OPENAI_MODEL="your-deployment"
 
 # Run examples
 python examples/frameworks/agent-framework/agents/basic_agent.py
