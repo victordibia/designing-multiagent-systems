@@ -1,4 +1,4 @@
-# built with microsoft/agent-framework 
+# built with microsoft/agent-framework
 
 """Kids Educational Book Generator Workflow.
 
@@ -11,6 +11,13 @@ This workflow demonstrates:
 Use case: Generate personalized children's educational books based on topics of interest.
 A parent enters a topic (e.g., "How do airplanes fly?"), and the workflow creates a complete
 children's book with age-appropriate content, parent discussion guides, and images.
+
+Prerequisites:
+    - pip install "agent-framework>=1.29,<2"  (tested with 1.29.0, Python 3.11+)
+    - Set AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY and AZURE_OPENAI_MODEL
+      (your deployment name)
+    - DevUI prints an access token at startup; paste it into the page when asked
+    - Optional: pip install google-genai and set GEMINI_API_KEY for AI images
 """
 
 import asyncio
@@ -19,8 +26,8 @@ import random
 from dataclasses import dataclass
 from typing import Any
 
-from agent_framework import WorkflowBuilder, WorkflowContext, executor
-from agent_framework.azure import AzureOpenAIChatClient
+from agent_framework import Agent, WorkflowBuilder, WorkflowContext, executor
+from agent_framework.openai import OpenAIChatCompletionClient
 from pydantic import BaseModel, Field
 from typing_extensions import Never
 
@@ -153,7 +160,7 @@ async def extract_structure(response: Any, ctx: WorkflowContext[BookStructure]) 
 
     # Extract text from AgentExecutorResponse
     if isinstance(response, AgentExecutorResponse):
-        text = response.agent_run_response.text
+        text = response.agent_response.text
     else:
         raise TypeError(f"Expected AgentExecutorResponse, got {type(response)}")
 
@@ -161,7 +168,7 @@ async def extract_structure(response: Any, ctx: WorkflowContext[BookStructure]) 
     structure = BookStructure.model_validate_json(text)
 
     # Store in shared state
-    await ctx.set_shared_state("book:structure", structure)
+    ctx.set_state("book:structure", structure)
 
     # Send to next executors
     await ctx.send_message(structure)
@@ -182,22 +189,17 @@ async def content_generator(
     On retry (if QA feedback exists), incorporates QA recommendations.
     """
     # Check if this is a retry (QA feedback exists)
-    qa_feedback: QAResult | None = None
-    try:
-        qa_feedback = await ctx.get_shared_state("book:qa_feedback")
-    except KeyError:
-        pass  # First run, no feedback yet
+    qa_feedback: QAResult | None = ctx.get_state("book:qa_feedback")  # None on the first run
 
-    iterations = await ctx.get_shared_state("qa_iterations") or 0
+    iterations = ctx.get_state("qa_iterations") or 0
 
     if qa_feedback and iterations > 1:
         print(f"\n🔄 Retry attempt {iterations - 1}: Incorporating QA feedback...")
         print(f"   Issues: {', '.join(qa_feedback.issues[:2])}")  # Show first 2 issues
 
     # Create content generator agent with structured output
-    chat_client = AzureOpenAIChatClient(api_key=os.environ.get("AZURE_OPENAI_API_KEY", ""))
-
-    content_gen_agent = chat_client.create_agent(
+    content_gen_agent = Agent(
+        client=chat_client,
         name="ContentGenerator",
         instructions="""You are a children's book writer specializing in educational content for 6-year-olds.
 
@@ -217,7 +219,7 @@ Parent Guide:
 Key Vocabulary:
 - List 2-4 important words from this page
 - These will be highlighted for parents to explain""",
-        response_format=PageContent,
+        default_options={"response_format": PageContent},
     )
 
     async def generate_page_content(page_plan: PagePlan) -> PageContent:
@@ -252,7 +254,7 @@ Recommendations: {'; '.join(qa_feedback.recommendations)}
     pages_content_dict = {content.page_number: content for content in page_contents}
 
     # Store in shared state for QA
-    await ctx.set_shared_state("book:pages_content", pages_content_dict)
+    ctx.set_state("book:pages_content", pages_content_dict)
 
     # Send result to fan-in
     await ctx.send_message(AllPagesContentResult(pages_content=pages_content_dict))
@@ -403,7 +405,7 @@ async def image_generator(structure: BookStructure, ctx: WorkflowContext[AllImag
     page_images_dict = {page_num: url for page_num, url in image_results}
 
     # Store in shared state for QA
-    await ctx.set_shared_state("book:page_images", page_images_dict)
+    ctx.set_state("book:page_images", page_images_dict)
 
     # Send result to fan-in
     await ctx.send_message(AllImagesResult(page_images=page_images_dict))
@@ -419,14 +421,14 @@ async def qa_aggregator(
     messages: list[AllPagesContentResult | AllImagesResult], ctx: WorkflowContext[Any]
 ) -> None:
     """Aggregate content and images from fan-in for QA review."""
-    from agent_framework import AgentExecutorRequest, ChatMessage, Role
+    from agent_framework import AgentExecutorRequest, Message
 
     # Extract from aggregated messages
     content_result = next(m for m in messages if isinstance(m, AllPagesContentResult))
     images_result = next(m for m in messages if isinstance(m, AllImagesResult))
 
     # Get structure from shared state
-    structure: BookStructure = await ctx.get_shared_state("book:structure")
+    structure: BookStructure = ctx.get_state("book:structure")
 
     # Build a comprehensive prompt for the QA agent
     qa_prompt = f"""Review this complete children's educational book:
@@ -462,7 +464,7 @@ Image: {image_url}
 
     # Send as AgentExecutorRequest for the QA agent
     await ctx.send_message(
-        AgentExecutorRequest(messages=[ChatMessage(Role.USER, text=qa_prompt)], should_respond=True)
+        AgentExecutorRequest(messages=[Message(role="user", contents=[qa_prompt])], should_respond=True)
     )
 
 
@@ -478,7 +480,7 @@ async def extract_qa_result(response: Any, ctx: WorkflowContext[QAResult | BookS
 
     # Extract text from AgentExecutorResponse
     if isinstance(response, AgentExecutorResponse):
-        text = response.agent_run_response.text
+        text = response.agent_response.text
     else:
         raise TypeError(f"Expected AgentExecutorResponse, got {type(response)}")
 
@@ -486,11 +488,11 @@ async def extract_qa_result(response: Any, ctx: WorkflowContext[QAResult | BookS
     qa_result = QAResult.model_validate_json(text)
 
     # Store QA feedback in shared state for potential retry
-    await ctx.set_shared_state("book:qa_feedback", qa_result)
+    ctx.set_state("book:qa_feedback", qa_result)
 
     # Track iteration count
-    iterations = await ctx.get_shared_state("qa_iterations") or 0
-    await ctx.set_shared_state("qa_iterations", iterations + 1)
+    iterations = ctx.get_state("qa_iterations") or 0
+    ctx.set_state("qa_iterations", iterations + 1)
 
     max_iterations = 3
 
@@ -503,7 +505,7 @@ async def extract_qa_result(response: Any, ctx: WorkflowContext[QAResult | BookS
     else:
         # Not approved and retries remaining → trigger regeneration
         print(f"\n🔄 QA not approved (score: {qa_result.overall_score}/100). Retrying... (attempt {iterations}/{max_iterations})")
-        structure: BookStructure = await ctx.get_shared_state("book:structure")
+        structure: BookStructure = ctx.get_state("book:structure")
         # Send structure to generators (will loop back through fan-in to QA)
         await ctx.send_message(structure, target_id="content_generator")
         await ctx.send_message(structure, target_id="image_generator")
@@ -911,10 +913,10 @@ async def book_compiler(qa_result: QAResult, ctx: WorkflowContext[Never, FinalBo
     """Compile final book and yield as workflow output."""
 
     # Retrieve from shared state
-    structure: BookStructure = await ctx.get_shared_state("book:structure")
-    pages_content: dict[int, PageContent] = await ctx.get_shared_state("book:pages_content")
-    page_images: dict[int, str] = await ctx.get_shared_state("book:page_images")
-    topic: str = await ctx.get_shared_state("book:topic")
+    structure: BookStructure = ctx.get_state("book:structure")
+    pages_content: dict[int, PageContent] = ctx.get_state("book:pages_content")
+    page_images: dict[int, str] = ctx.get_state("book:page_images")
+    topic: str = ctx.get_state("book:topic")
 
     # Build complete pages
     complete_pages = []
@@ -961,7 +963,7 @@ async def book_compiler(qa_result: QAResult, ctx: WorkflowContext[Never, FinalBo
         f.write(html_content)
 
     # Show completion info
-    iterations = await ctx.get_shared_state("qa_iterations") or 1
+    iterations = ctx.get_state("qa_iterations") or 1
     if iterations > 1:
         print(f"\n✅ Book approved after {iterations - 1} QA retry attempt(s)")
     print(f"📚 HTML book generated: {html_path}")
@@ -984,11 +986,12 @@ async def book_compiler(qa_result: QAResult, ctx: WorkflowContext[Never, FinalBo
 @executor(id="topic_handler")
 async def topic_handler(topic: str, ctx: WorkflowContext[Any]) -> None:
     """Handle initial topic input and store in shared state."""
-    from agent_framework import AgentExecutorRequest, ChatMessage, Role
+    from agent_framework import AgentExecutorRequest, Message
 
     # Initialize workflow state
-    await ctx.set_shared_state("book:topic", topic)
-    await ctx.set_shared_state("qa_iterations", 0)  # Initialize retry counter
+    ctx.set_state("book:topic", topic)
+    ctx.set_state("qa_iterations", 0)  # Initialize retry counter
+    ctx.set_state("book:qa_feedback", None)  # State persists between runs, so clear the last book's
 
     # Create prompt for structure planner
     prompt = f"""Create an educational children's book about: {topic}
@@ -1003,7 +1006,7 @@ Requirements:
 
     # Send as AgentExecutorRequest for the agent
     await ctx.send_message(
-        AgentExecutorRequest(messages=[ChatMessage(Role.USER, text=prompt)], should_respond=True)
+        AgentExecutorRequest(messages=[Message(role="user", contents=[prompt])], should_respond=True)
     )
 
 
@@ -1011,10 +1014,14 @@ Requirements:
 # Create Agents
 # ============================================================================
 
-chat_client = AzureOpenAIChatClient(api_key=os.environ.get("AZURE_OPENAI_API_KEY", ""))
+chat_client = OpenAIChatCompletionClient(
+    model=os.environ.get("AZURE_OPENAI_MODEL", "gpt-4.1-mini"),
+    azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
+)
 
 # Structure Planner Agent
-structure_planner = chat_client.create_agent(
+structure_planner = Agent(
+    client=chat_client,
     name="StructurePlanner",
     instructions="""You are an expert children's educational book designer specializing in content for 6-year-olds.
 
@@ -1031,11 +1038,12 @@ Each page should:
 - Provide vivid image description with specific keywords
 
 Make it memorable and exciting for young learners!""",
-    response_format=BookStructure,
+    default_options={"response_format": BookStructure},
 )
 
 # Book QA Agent
-book_qa = chat_client.create_agent(
+book_qa = Agent(
+    client=chat_client,
     name="BookQA",
     instructions="""You are an educational content quality reviewer specializing in children's books for 6-year-olds.
 
@@ -1066,7 +1074,7 @@ Evaluate the COMPLETE book based on:
    - Good discussion questions?
 
 Provide constructive feedback. Be thorough but fair. Score 0-100.""",
-    response_format=QAResult,
+    default_options={"response_format": QAResult},
 )
 
 print("Agents created: StructurePlanner, ContentGenerator, ImageGenerator, BookQA")
@@ -1077,8 +1085,14 @@ print("Agents created: StructurePlanner, ContentGenerator, ImageGenerator, BookQ
 # ============================================================================
 
 workflow = (
-    WorkflowBuilder(name="KidsBookGenerator", description="Generate educational children's books from topics")
-    .set_start_executor(topic_handler)
+    WorkflowBuilder(
+        name="KidsBookGenerator",
+        description="Generate educational children's books from topics",
+        start_executor=topic_handler,
+        # The finished book is the output; the agents' replies are intermediate
+        output_from=[book_compiler],
+        intermediate_output_from="all_other",
+    )
     .add_edge(topic_handler, structure_planner)
     # Extract structured output from agent
     .add_edge(structure_planner, extract_structure)

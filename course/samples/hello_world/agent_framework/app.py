@@ -1,12 +1,17 @@
-# pip install agent-framework
-"""Sample weather agent for Agent Framework Debug UI."""
+"""Sample weather agent for Agent Framework Debug UI.
+
+Prerequisites:
+    - pip install "agent-framework>=1.29,<2"  (tested with 1.29.0, Python 3.11+)
+    - Set AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY and AZURE_OPENAI_MODEL
+      (your deployment name)
+"""
 
 import asyncio
 import os
 from typing import Annotated
 
-from agent_framework import ChatAgent
-from agent_framework.azure import AzureOpenAIChatClient
+from agent_framework import Agent
+from agent_framework.openai import OpenAIChatCompletionClient
 
 
 def calculator(a: float, b: float, operator: str) -> str:
@@ -30,12 +35,15 @@ def calculator(a: float, b: float, operator: str) -> str:
  
 async def main() -> None:
 # Agent instance following Agent Framework conventions
-    agent = ChatAgent(
+    agent = Agent(
         name="AzureWeatherAgent",
         description="A helpful assistant",
         instructions="""
         A helpful assistant""",
-        chat_client=AzureOpenAIChatClient(),
+        client=OpenAIChatCompletionClient(
+            model=os.environ.get("AZURE_OPENAI_MODEL", "gpt-4.1-mini"),
+            azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
+        ),
         tools=[calculator],
     )
     result = await agent.run("What is the result of 545.34567 * 34555.34?")
