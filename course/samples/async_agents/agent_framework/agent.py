@@ -4,9 +4,15 @@
 This agent demonstrates:
 - Multiple safe operations (listing files, checking Azure status, reading logs)
 - Function approvals for sensitive operations (editing source code)
-- Thread persistence for async approval workflows
+- Session persistence for async approval workflows
 
 Try asking: "Check the deployment status of our web app and address any issues"
+
+Prerequisites:
+    - pip install "agent-framework>=1.29,<2"  (tested with 1.29.0, Python 3.11+)
+    - Set AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY and AZURE_OPENAI_MODEL
+      (your deployment name)
+    - DevUI prints an access token at startup; paste it into the page when asked
 """
 
 import os
@@ -15,23 +21,26 @@ from collections.abc import Awaitable, Callable
 from typing import Annotated
 
 from agent_framework import (
-    ChatAgent,
+    Agent,
     ChatContext,
-    ChatMessage,
     ChatResponse,
+    ChatResponseUpdate,
+    Content,
     FunctionInvocationContext,
-    Role,
-    ai_function,
+    Message,
+    MiddlewareTermination,
+    ResponseStream,
     chat_middleware,
     function_middleware,
+    tool,
 )
-from agent_framework.azure import AzureOpenAIChatClient
+from agent_framework.openai import OpenAIChatCompletionClient
 
 
 @chat_middleware
 async def security_filter_middleware(
     context: ChatContext,
-    next: Callable[[ChatContext], Awaitable[None]],
+    call_next: Callable[[], Awaitable[None]],
 ) -> None:
     """Chat middleware that blocks requests containing sensitive information."""
     # Block requests with sensitive information
@@ -43,44 +52,47 @@ async def security_filter_middleware(
             for term in blocked_terms:
                 if term in message_lower:
                     # Override the response without calling the LLM
-                    context.result = ChatResponse(
-                        messages=[
-                            ChatMessage(
-                                role=Role.ASSISTANT,
-                                text=(
-                                    "I cannot process requests containing sensitive information. "
-                                    "Please rephrase your question without including passwords, secrets, "
-                                    "or other sensitive data."
-                                ),
-                            )
-                        ]
+                    reply = (
+                        "I cannot process requests containing sensitive information. "
+                        "Please rephrase your question without including passwords, secrets, "
+                        "or other sensitive data."
+                    )
+                    response = ChatResponse(messages=[Message(role="assistant", contents=[reply])])
+
+                    async def reply_stream():
+                        yield ChatResponseUpdate(role="assistant", contents=[Content.from_text(reply)])
+
+                    # DevUI streams its runs, and a streamed run needs a stream as the result
+                    context.result = (
+                        ResponseStream(reply_stream(), finalizer=lambda _: response)
+                        if context.stream
+                        else response
                     )
                     return
 
-    await next(context)
+    await call_next()
 
 
 @function_middleware
 async def production_guard_middleware(
     context: FunctionInvocationContext,
-    next: Callable[[FunctionInvocationContext], Awaitable[None]],
+    call_next: Callable[[], Awaitable[None]],
 ) -> None:
     """Function middleware that prevents operations on production files."""
     # Check if file_path parameter contains "production"
-    file_path = getattr(context.arguments, "file_path", None)
+    file_path = context.arguments.get("file_path")
     if file_path and "production" in file_path.lower():
         context.result = (
             "Blocked! Cannot edit production files directly. "
             "Please use a development or staging environment."
         )
-        context.terminate = True
-        return
+        raise MiddlewareTermination  # Stop the tool loop
 
-    await next(context)
+    await call_next()
 
 
 # Safe operations - execute immediately
-@ai_function
+@tool
 def list_files(directory: Annotated[str, "The directory to list files from"]) -> str:
     """List files in a directory."""
     try:
@@ -98,7 +110,7 @@ def list_files(directory: Annotated[str, "The directory to list files from"]) ->
         return f"Error: {str(e)}"
 
 
-@ai_function
+@tool
 def check_azure_webapp_status(
     webapp_name: Annotated[str, "The name of the Azure web app"],
     resource_group: Annotated[str, "The Azure resource group name"],
@@ -125,7 +137,7 @@ Note: This is a simulated response for demo purposes.
         return f"Error checking Azure status: {str(e)}"
 
 
-@ai_function
+@tool
 def read_log_file(
     log_path: Annotated[str, "Path to the log file to read"]
 ) -> str:
@@ -154,7 +166,7 @@ AttributeError: 'NoneType' object has no attribute 'street'
         return f"Error reading log file: {str(e)}"
 
 
-@ai_function
+@tool
 def scan_codebase(
     pattern: Annotated[str, "The pattern to search for"],
     directory: Annotated[str, "The directory to search in"],
@@ -182,7 +194,7 @@ Note: This is simulated search output for demo purposes.
 
 
 # Dangerous operation - requires approval
-@ai_function(approval_mode="always_require")
+@tool(approval_mode="always_require")
 def edit_file(
     file_path: Annotated[str, "The path to the file to edit"],
     old_content: Annotated[str, "The exact content to replace"],
@@ -211,7 +223,7 @@ actually modify the file after receiving approval.
 
 
 # Agent instance following Agent Framework conventions
-agent = ChatAgent(
+agent = Agent(
     name="DevOpsBot",
     description="A DevOps troubleshooting agent that diagnoses deployment issues and proposes fixes",
     instructions="""
@@ -233,8 +245,9 @@ When editing files:
 
 Be thorough, autonomous in your investigation, and always prioritize code safety.
 """,
-    chat_client=AzureOpenAIChatClient(
-        api_key=os.environ.get("AZURE_OPENAI_API_KEY", ""),
+    client=OpenAIChatCompletionClient(
+        model=os.environ.get("AZURE_OPENAI_MODEL", "gpt-4.1-mini"),
+        azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
     ),
     tools=[
         list_files,

@@ -1,11 +1,17 @@
-# pip install agent-framework
-"""Sample weather agent for Agent Framework Debug UI."""
+"""Sample weather agent for Agent Framework Debug UI.
+
+Prerequisites:
+    - pip install "agent-framework>=1.29,<2"  (tested with 1.29.0, Python 3.11+)
+    - Set AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY and AZURE_OPENAI_MODEL
+      (your deployment name)
+    - DevUI prints an access token at startup; paste it into the page when asked
+"""
 
 import os
 from typing import Annotated
 
-from agent_framework import ChatAgent
-from agent_framework.azure import AzureOpenAIChatClient
+from agent_framework import Agent
+from agent_framework.openai import OpenAIChatCompletionClient
 
 
 def get_weather(
@@ -34,7 +40,7 @@ def get_forecast(
 
 
 # Agent instance following Agent Framework conventions
-agent = ChatAgent(
+agent = Agent(
     name="AzureWeatherAgent",
     description="A helpful agent that provides weather information and forecasts",
     instructions="""
@@ -42,8 +48,9 @@ agent = ChatAgent(
     and forecasts for any location. Always be helpful and provide detailed
     weather information when asked.
     """,
-    chat_client=AzureOpenAIChatClient(
-        api_key=os.environ.get("AZURE_OPENAI_API_KEY", ""),
+    client=OpenAIChatCompletionClient(
+        model=os.environ.get("AZURE_OPENAI_MODEL", "gpt-4.1-mini"),
+        azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
     ),
     tools=[get_weather, get_forecast],
 )
