@@ -17,7 +17,7 @@ pip install picoagents
 **Requirements:**
 
 - Python 3.10+
-- OpenAI API key (set `OPENAI_API_KEY` environment variable)
+- API key for your chosen provider (`OPENAI_API_KEY` or `GEMINI_API_KEY`)
 
 **Optional extras:**
 
@@ -49,6 +49,53 @@ response = await agent.run("What's the weather in Paris?")
 print(response.messages[-1].content)
 ```
 
+### Using Gemini
+
+Create an API key in [Google AI Studio](https://aistudio.google.com/apikey),
+then set `GEMINI_API_KEY` in your environment. PicoAgents does not automatically
+load `.env` files; use `python-dotenv` if you keep your key in one.
+
+```python
+import asyncio
+from picoagents import Agent, GeminiChatCompletionClient
+
+async def main():
+    agent = Agent(
+        name="assistant",
+        instructions="You are helpful.",
+        model_client=GeminiChatCompletionClient(model="gemini-3.1-flash-lite"),
+    )
+    response = await agent.run("Explain multi-agent systems in three sentences.")
+    print(response.messages[-1].content)
+
+asyncio.run(main())
+```
+
+You can also pass `api_key` directly. `GOOGLE_API_KEY` is accepted as a fallback;
+`GEMINI_API_KEY` takes precedence. This client uses Google's documented
+[OpenAI-compatible endpoint](https://ai.google.dev/gemini-api/docs/openai)
+with the existing OpenAI dependency. It supports chat, function tools, image
+inputs, structured output, streaming, and component serialization. Streaming
+structured output has the same limitation as the OpenAI client. Cost estimates
+are left unset because billing depends on your model and account.
+
+Select a model available to your account. Google's
+[free tier and rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)
+depend on the model and project; an API key does not guarantee unlimited free use.
+
+To run the live Gemini tests from the `picoagents` directory:
+
+```bash
+pip install -e ".[dev,examples]"
+python -m pytest tests/test_gemini_integration.py -m integration
+```
+
+These tests load `picoagents/.env` and consume API quota. They cover chat,
+structured output, streaming and token usage, agent tool execution, round-robin
+and AI-driven orchestration, plan-based orchestration, termination, and
+serialization. Set `GEMINI_TEST_MODEL` to test a different available model.
+The default is `gemini-3.1-flash-lite`. Normal test runs exclude live API tests.
+
 ## What's Included
 
 PicoAgents implements complete, working examples of:
@@ -77,6 +124,51 @@ picoagents/
 │   └── termination/       # Termination conditions
 └── tests/                 # Comprehensive test suite
 ```
+
+## Web search
+
+Install MCP support for free web search without a search account or API key:
+
+```bash
+pip install "picoagents[mcp]"
+```
+
+```python
+from picoagents import Agent, OpenAIChatCompletionClient
+from picoagents.tools import create_research_tools
+
+agent = Agent(
+    name="researcher",
+    instructions="Search for current information and cite the source URLs.",
+    model_client=OpenAIChatCompletionClient(model="gpt-4.1-mini"),
+    tools=list(create_research_tools()),
+)
+response = await agent.run("What is new in Python's latest release?")
+print(response.messages[-1].content)
+```
+
+Unconfigured `create_research_tools()` and `WebSearchTool()` now use
+[Parallel Search MCP](https://docs.parallel.ai/integrations/mcp/search-mcp)
+at `https://search.parallel.ai/mcp`. Anonymous search uses Fast mode and is
+intended for exploration and light use, with service rate limits. Results keep
+the existing `title`, `url`, and `snippet` fields. `max_results` limits the
+returned list locally; domain allow/block rules also filter results locally.
+
+Supplying `tavily_api_key` to the factory (or `api_key` to `WebSearchTool`)
+keeps Tavily. A factory configured only with Google credentials stays Google-only.
+Use `web_search_provider="parallel"` or `"tavily"` to select explicitly;
+`web_search_provider="disabled"` omits `WebSearchTool`. Existing Google tools
+remain available when configured. Explicit provider failures are reported without
+switching services. For a single tool, import `WebSearchTool` from
+`picoagents.tools._research_tools` and use `provider="parallel"` or `"tavily"`;
+`timeout` bounds discovery and search (default 30 seconds).
+
+To continue a conversation, pass `context=response.context` to the next
+`agent.run()`. Parallel's opaque conversation ID is kept in context metadata,
+separate from user identifiers. A fresh context or `context.reset()` starts a new
+search conversation. Standalone `tool.execute()` calls each start a separate
+research run. Agent tool approvals and cancellation still apply. Page fetching
+continues to use the existing `WebFetchTool` HTTP implementation.
 
 ## Web UI
 

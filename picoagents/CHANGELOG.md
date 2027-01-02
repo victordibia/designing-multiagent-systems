@@ -7,10 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **The calculator tool could run arbitrary Python.** An expression such as `abs.__self__.exec(...)` escaped its restricted `eval`. `CalculatorTool` now parses the expression and accepts only numbers, arithmetic operators, the built-in constants and calls to its listed functions.
+
+### Added
+
+- `GeminiChatCompletionClient` using Google's OpenAI-compatible endpoint, with AI Studio API-key authentication, tools, structured output, streaming, and serialization.
+- Opt-in live Gemini tests for agents, tools, streaming, structured output, and round-robin, AI-driven, and plan-based orchestration.
+- **Web search without an API key.** `create_research_tools()` and `WebSearchTool()` now search through Parallel Search MCP when no Tavily or Google credentials are given, so queries go to `search.parallel.ai`. Pass `web_search_provider="disabled"` to leave web search out. Needs `picoagents[mcp]`.
+
 ### Fixed
 
 - **Microsoft Agent Framework course samples.** The samples in `course/samples/*/agent_framework` used the 2025 beta API and failed to import on current releases. They now run on `agent-framework` 1.x (tested with 1.29.0).
 - **The `frameworks` extra.** It named an `azure` extra that `agent-framework` 1.x does not have, and allowed the old beta. It now asks for `agent-framework>=1.29,<2`, and skips it on Python 3.10, which 1.x does not support.
+- Preserve Gemini thought signatures through normal and streaming function calls.
+- Read streaming token usage when compatible endpoints attach it to the final choice.
 
 ## [0.6.1] - 2027-01-01
 

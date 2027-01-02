@@ -182,6 +182,7 @@ class OpenAIChatCompletionClient(
                                 if function_call.arguments
                                 else {},
                                 call_id=tc.id,
+                                extra_content=getattr(tc, "extra_content", None),
                             )
                         )
 
@@ -291,9 +292,10 @@ class OpenAIChatCompletionClient(
             final_usage: Optional[Usage] = None
 
             async for chunk in stream:
-                # Handle usage-only chunk (comes AFTER finish_reason, has empty choices array)
-                if hasattr(chunk, "usage") and chunk.usage and (not chunk.choices or len(chunk.choices) == 0):
-                    # Keep reading so the connection closes cleanly; reported below
+                # OpenAI sends usage in a last chunk with no choices. Compatible
+                # endpoints may attach it to the final choice instead. Keep reading
+                # either way so the connection closes cleanly; reported below.
+                if chunk.usage:
                     final_usage = Usage(
                         duration_ms=0,  # Duration tracked at agent level
                         llm_calls=1,
@@ -301,7 +303,6 @@ class OpenAIChatCompletionClient(
                         tokens_output=chunk.usage.completion_tokens,
                         tool_calls=0,  # Tool calls tracked at agent level
                     )
-                    continue
 
                 if not chunk.choices:
                     continue
@@ -336,6 +337,10 @@ class OpenAIChatCompletionClient(
                         # Update the call_id if we have one (first chunk for this index)
                         if call_id:
                             tool_call_chunks[tracking_key]["id"] = call_id
+
+                        extra_content = getattr(tc_delta, "extra_content", None)
+                        if extra_content:
+                            tool_call_chunks[tracking_key]["extra_content"] = extra_content
 
                         # Update function data
                         if tc_delta.function:
@@ -378,7 +383,7 @@ class OpenAIChatCompletionClient(
         except Exception as e:
             raise BaseChatCompletionError(f"Unexpected error: {str(e)}")
 
-    def _estimate_cost(self, usage: CompletionUsage) -> float:
+    def _estimate_cost(self, usage: CompletionUsage) -> Optional[float]:
         """
         Estimate the cost of the API call based on token usage.
 

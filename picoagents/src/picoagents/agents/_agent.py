@@ -418,6 +418,9 @@ class Agent(Component[AgentConfig], BaseAgent):
                                             "function": chunk.tool_call_chunk.get(
                                                 "function", {}
                                             ),
+                                            "extra_content": chunk.tool_call_chunk.get(
+                                                "extra_content"
+                                            ),
                                         }
                             else:
                                 # Stream complete - capture usage from final chunk
@@ -447,6 +450,7 @@ class Agent(Component[AgentConfig], BaseAgent):
                                                     tc_data["function"]["arguments"]
                                                 ),
                                                 call_id=tc_data["id"],
+                                                extra_content=tc_data.get("extra_content"),
                                             )
                                         )
                                     else:
@@ -1032,7 +1036,9 @@ class Agent(Component[AgentConfig], BaseAgent):
                 from ..types import ToolResult
 
                 async def _tool_call(data):
-                    task = asyncio.create_task(tool.execute(data.parameters))
+                    task = asyncio.create_task(
+                        tool.execute_with_context(data.parameters, working_context)
+                    )
                     if cancellation_token:
                         cancellation_token.link_future(task)
                     return await task
