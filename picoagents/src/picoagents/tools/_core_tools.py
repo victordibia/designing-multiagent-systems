@@ -108,6 +108,8 @@ class CalculatorTool(BaseTool):
         ast.UnaryOp,
         ast.Constant,
         ast.Name,
+        ast.List,  # sum() needs one
+        ast.Tuple,
         ast.Load,
         ast.Call,
         ast.operator,

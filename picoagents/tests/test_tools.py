@@ -627,6 +627,8 @@ class TestCalculatorToolSafety:
         assert float(res.result) == pytest.approx(4 + 2 * 3.141592653589793)
         res = await tool.execute({"expression": "-max(1, 2) ** 2 + round(2.6)"})
         assert res.success and res.result == "-1"
+        res = await tool.execute({"expression": "sum([1, 2, 3]) + max((4, 5))"})
+        assert res.success and res.result == "11"
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
