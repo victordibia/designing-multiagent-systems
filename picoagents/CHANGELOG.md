@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **The calculator tool could run arbitrary Python.** An expression such as `abs.__self__.exec(...)` escaped its restricted `eval`. `CalculatorTool` now parses the expression and accepts only numbers, arithmetic operators, the built-in constants and calls to its listed functions.
+
 ## [0.6.1] - 2027-01-01
 
 ### Security

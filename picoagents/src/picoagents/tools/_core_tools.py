@@ -5,6 +5,7 @@ These tools provide basic utilities like math, datetime, JSON parsing, etc.
 No external dependencies or LLM calls - pure deterministic operations.
 """
 
+import ast
 import json
 import math
 import re
@@ -101,6 +102,35 @@ class CalculatorTool(BaseTool):
             "required": ["expression"],
         }
 
+    _ALLOWED_NODES = (
+        ast.Expression,
+        ast.BinOp,
+        ast.UnaryOp,
+        ast.Constant,
+        ast.Name,
+        ast.Load,
+        ast.Call,
+        ast.operator,
+        ast.unaryop,
+    )
+
+    @classmethod
+    def _validate(cls, tree: ast.AST, allowed_names: Dict[str, Any]) -> None:
+        """Reject anything other than arithmetic over numbers and allowed names."""
+        for node in ast.walk(tree):
+            if not isinstance(node, cls._ALLOWED_NODES):
+                raise ValueError(f"Unsupported syntax: {type(node).__name__}")
+            if isinstance(node, ast.Name) and node.id not in allowed_names:
+                raise ValueError(f"Unknown name: {node.id}")
+            if isinstance(node, ast.Constant) and not isinstance(
+                node.value, (int, float, complex)
+            ):
+                raise ValueError("Only numeric constants are supported")
+            if isinstance(node, ast.Call) and (
+                node.keywords or not isinstance(node.func, ast.Name)
+            ):
+                raise ValueError("Only plain calls to allowed functions are supported")
+
     async def execute(self, parameters: Dict[str, Any]) -> ToolResult:
         expression = parameters["expression"]
 
@@ -125,7 +155,13 @@ class CalculatorTool(BaseTool):
                 "e": math.e,
             }
 
-            result = eval(expression, {"__builtins__": {}}, allowed_names)
+            tree = ast.parse(expression.strip(), mode="eval")
+            self._validate(tree, allowed_names)
+            result = eval(
+                compile(tree, "<calculator>", "eval"),
+                {"__builtins__": {}},
+                allowed_names,
+            )
 
             return ToolResult(
                 success=True,
