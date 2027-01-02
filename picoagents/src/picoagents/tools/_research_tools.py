@@ -6,6 +6,7 @@ information from various sources without using LLMs.
 """
 
 import asyncio
+import importlib.util
 import json
 import re
 from pathlib import Path
@@ -18,6 +19,9 @@ from ._base import BaseTool
 
 if TYPE_CHECKING:
     from ..context import AgentContext
+
+# Parallel search goes through the MCP SDK, which brings its own HTTP client.
+MCP_AVAILABLE = importlib.util.find_spec("mcp") is not None
 
 try:
     import httpx
@@ -976,17 +980,20 @@ def create_research_tools(
         if google_api_key and google_cse_id:
             tools.append(GoogleSearchTool(api_key=google_api_key, cse_id=google_cse_id))
 
-        # A configured Google-only tool set stays Google-only. Explicit choices
-        # take precedence; provider failures never trigger a fallback.
-        if web_search_provider != "disabled" and (
-            web_search_provider is not None
-            or tavily_api_key
-            or not (google_api_key and google_cse_id)
-        ):
-            tools.append(
-                WebSearchTool(api_key=tavily_api_key, provider=web_search_provider)
-            )
+    # A configured Google-only tool set stays Google-only. Explicit choices
+    # take precedence; provider failures never trigger a fallback.
+    if web_search_provider != "disabled" and (
+        web_search_provider is not None
+        or tavily_api_key
+        or not (google_api_key and google_cse_id)
+    ):
+        search_tool = WebSearchTool(
+            api_key=tavily_api_key, provider=web_search_provider
+        )
+        if HTTPX_AVAILABLE or (search_tool.provider == "parallel" and MCP_AVAILABLE):
+            tools.append(search_tool)
 
+    if HTTPX_AVAILABLE:
         tools.append(WebFetchTool())
 
     if BS4_AVAILABLE:

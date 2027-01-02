@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The calculator tool could run arbitrary Python.** An expression such as `abs.__self__.exec(...)` escaped its restricted `eval`. `CalculatorTool` now parses the expression and accepts only numbers, arithmetic operators, the built-in constants and calls to its listed functions.
 
+### Added
+
+- **Web search without an API key.** `create_research_tools()` and `WebSearchTool()` now search through Parallel Search MCP when no Tavily or Google credentials are given, so queries go to `search.parallel.ai`. Pass `web_search_provider="disabled"` to leave web search out. Needs `picoagents[mcp]`.
+
 ### Fixed
 
 - **Microsoft Agent Framework course samples.** The samples in `course/samples/*/agent_framework` used the 2025 beta API and failed to import on current releases. They now run on `agent-framework` 1.x (tested with 1.29.0).

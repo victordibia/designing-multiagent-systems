@@ -182,7 +182,11 @@ def selected(**kwargs):
     return [t for t in create_research_tools(**kwargs) if t.name == "web_search"]
 
 
-def test_provider_resolution():
+def test_provider_resolution(monkeypatch):
+    from picoagents.tools import _research_tools
+
+    # Only the choice is tested; no provider is called.
+    monkeypatch.setattr(_research_tools, "HTTPX_AVAILABLE", True)
     assert selected()[0].provider == "parallel"
     assert selected(tavily_api_key="saved-key")[0].provider == "tavily"
     assert not selected(google_api_key="google", google_cse_id="cse")
@@ -332,7 +336,7 @@ async def test_approval_and_missing_tool_prevent_network(wire):
 async def test_tavily_credentials_and_explicit_missing_key_do_not_fallback(
     wire, monkeypatch
 ):
-    import httpx
+    httpx = pytest.importorskip("httpx")
 
     seen = []
 
@@ -382,7 +386,7 @@ async def test_invalid_result_limit_does_not_send_request(wire, limit):
 
 @pytest.mark.asyncio
 async def test_configured_tavily_success_keeps_result_contract(wire, monkeypatch):
-    import httpx
+    httpx = pytest.importorskip("httpx")
 
     async def handle(request):
         assert str(request.url) == "https://api.tavily.com/search"
@@ -410,6 +414,14 @@ async def test_configured_tavily_success_keeps_result_contract(wire, monkeypatch
         {"title": "Existing", "url": "https://example.com", "snippet": "Tavily snippet"}
     ]
     assert not wire.requests
+
+
+def test_factory_offers_parallel_search_without_httpx(monkeypatch):
+    """`picoagents[mcp]` alone installs the MCP SDK but not httpx."""
+    from picoagents.tools import _research_tools
+
+    monkeypatch.setattr(_research_tools, "HTTPX_AVAILABLE", False)
+    assert [t.provider for t in selected()] == ["parallel"]
 
 
 @pytest.mark.integration
