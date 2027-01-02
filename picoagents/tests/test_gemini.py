@@ -2,14 +2,17 @@
 
 import json
 
-import httpx
 import pytest
+from openai import _base_client
 from pydantic import BaseModel
 
 from picoagents import GeminiChatCompletionClient
 from picoagents import Agent
 from picoagents.llm import AuthenticationError, BaseChatCompletionClient, RateLimitError
 from picoagents.messages import ToolMessage, UserMessage
+
+# The HTTP library the installed OpenAI SDK uses: httpx, or httpx2 in newer releases.
+httpx = vars(_base_client).get("httpx2") or vars(_base_client)["httpx"]
 
 
 class Answer(BaseModel):
