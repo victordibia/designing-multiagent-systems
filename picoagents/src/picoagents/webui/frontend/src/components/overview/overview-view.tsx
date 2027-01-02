@@ -11,7 +11,6 @@ import {
   Bot,
   BookOpen,
   Cable,
-  Clock,
   Database,
   FolderSearch,
   GitBranch,
@@ -23,8 +22,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/shared/page-header";
+import { ListRow } from "@/components/shared/list-row";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { navigate } from "@/lib/router";
+import { formatDuration } from "@/lib/utils";
 import { apiClient } from "@/services/api";
 import { evalApiClient } from "@/services/eval-api";
 import type { Entity, HealthResponse } from "@/types";
@@ -39,7 +40,7 @@ agent = Agent(
     name="my_agent",
     description="What this agent does",
     instructions="You are a helpful assistant.",
-    model_client=OpenAIChatCompletionClient(model="gpt-4o-mini"),
+    model_client=OpenAIChatCompletionClient(model="gpt-6-luna"),
 )`;
 
 interface OverviewViewProps {
@@ -138,7 +139,6 @@ export function OverviewView({ entities, mcpServers, loading }: OverviewViewProp
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-7 text-xs"
                   onClick={() => navigate("/history")}
                 >
                   View all history
@@ -163,24 +163,18 @@ export function OverviewView({ entities, mcpServers, loading }: OverviewViewProp
                 execution will show up here and in History.
               </p>
             ) : (
-              <div className="divide-y rounded-md border">
+              <ul className="divide-y rounded-md border">
                 {recentRuns.map((run) => (
-                  <button
+                  <ListRow
                     key={run.id}
-                    className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-muted/50"
-                    onClick={() => navigate(`/history/${encodeURIComponent(run.id)}`)}
-                  >
-                    <Clock className="size-3.5 shrink-0 text-muted-foreground" />
-                    <span className="truncate text-sm font-medium">{run.agent_name}</span>
-                    <StatusBadge status={run.status} />
-                    <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                      {run.duration_ms >= 1000
-                        ? `${(run.duration_ms / 1000).toFixed(1)}s`
-                        : `${run.duration_ms}ms`}
-                    </span>
-                  </button>
+                    title={run.agent_name}
+                    to={`/history/${encodeURIComponent(run.id)}`}
+                    badges={<StatusBadge status={run.status} />}
+                    description={run.task_input}
+                    facts={<span>{formatDuration(run.duration_ms)}</span>}
+                  />
                 ))}
-              </div>
+              </ul>
             )}
           </section>
 
@@ -190,7 +184,6 @@ export function OverviewView({ entities, mcpServers, loading }: OverviewViewProp
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 text-xs"
                 onClick={() => navigate("/mcp")}
               >
                 Open playground
@@ -204,15 +197,15 @@ export function OverviewView({ entities, mcpServers, loading }: OverviewViewProp
             ) : (
               <div className="flex flex-wrap gap-2">
                 {mcpServers.map((server) => (
-                  <button
+                  <a
                     key={server.server_id}
-                    className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs hover:bg-muted/50"
-                    onClick={() => navigate(`/mcp/${encodeURIComponent(server.server_id)}`)}
+                    className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+                    href={`#/mcp/${encodeURIComponent(server.server_id)}`}
                   >
                     <Cable className="size-3.5 text-muted-foreground" />
                     <span className="font-mono">{server.server_id}</span>
                     <StatusBadge status={server.status} />
-                  </button>
+                  </a>
                 ))}
               </div>
             )}

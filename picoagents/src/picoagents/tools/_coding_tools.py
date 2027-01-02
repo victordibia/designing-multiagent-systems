@@ -585,6 +585,7 @@ class PythonREPLTool(BaseTool):
         code = parameters["code"]
 
         try:
+            import os
             import sys
             from io import StringIO
 
@@ -596,8 +597,10 @@ class PythonREPLTool(BaseTool):
             sys.stderr = redirected_error
 
             namespace = {"__builtins__": __builtins__}
+            old_cwd = os.getcwd()
 
             try:
+                os.chdir(self.workspace)
                 exec(code, namespace)
                 output = redirected_output.getvalue()
                 error = redirected_error.getvalue()
@@ -613,6 +616,7 @@ class PythonREPLTool(BaseTool):
                 )
 
             finally:
+                os.chdir(old_cwd)
                 sys.stdout = old_stdout
                 sys.stderr = old_stderr
 

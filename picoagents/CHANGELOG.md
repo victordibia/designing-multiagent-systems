@@ -7,9 +7,93 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **The calculator tool could run arbitrary Python.** An expression such as `abs.__self__.exec(...)` escaped its restricted `eval`. `CalculatorTool` now parses the expression and accepts only numbers, arithmetic operators, the built-in constants and calls to its listed functions.
+
+### Fixed
+
+- **Microsoft Agent Framework course samples.** The samples in `course/samples/*/agent_framework` used the 2025 beta API and failed to import on current releases. They now run on `agent-framework` 1.x (tested with 1.29.0).
+- **The `frameworks` extra.** It named an `azure` extra that `agent-framework` 1.x does not have, and allowed the old beta. It now asks for `agent-framework>=1.29,<2`, and skips it on Python 3.10, which 1.x does not support.
+
+## [0.6.1] - 2027-01-01
+
+### Security
+
+- **The web UI server refuses requests from other websites.** Pages on other sites could send requests to a running `picoagents ui` or `serve()`, including ones that change its settings. Requests with a foreign `Origin` now get a 403, and CORS allows only localhost and the origins listed in `cors_origins` on `WebUIServer`.
+- **Frontend build dependencies.** Updated within their current major versions to clear all open Dependabot alerts for `webui/frontend`.
+
+### Fixed
+
+- **Switching agents during a run mixed up conversations.** The reply appeared in the other agent's chat and your message was lost. Each conversation now keeps its own run, which continues while you look at other pages.
+- **Stop threw away the partial reply**, and an early stop deleted your message. Both are kept, in the page and on the server.
+- **Orchestrator chats lost messages.** An agent that spoke twice replaced its first message, a second question removed the earlier replies, and a reload lost the conversation.
+- **Only the last of several tool approvals was shown.** All are listed and the run continues once each has an answer. Pending approvals survive a reload, and sending a new message instead of answering marks them as rejected.
+- **Replies showed raw Markdown.** Headings, lists, tables, code blocks and links are rendered. HTML in a reply is shown as text.
+- **Model errors looked like normal replies.** They appear as an error with a Try again button.
+- **Example tasks were missing for entities passed to `serve(entities=[...])`.**
+- **The page went blank on an unknown or malformed address.** It shows a not found page.
+- **A frontend built from a fresh clone called `localhost:8080`** whatever port served it. It now calls the server it came from.
+- **Workflow page.** State no longer leaks between workflows, failed and cancelled steps are marked, number and true/false inputs are sent with the right type, and the result is shown on its own.
+- **History** labels each run with the question it answered instead of the first question of the conversation.
+- **Losing the server** shows a banner, and the page recovers when the server is back.
+- **Small screens.** History, MCP and Evaluation pages no longer overlap at phone width.
+- **Microsoft Agent Framework examples.** The seven samples in `examples/frameworks/agent-framework` used the 2025 beta API and failed to import on current releases. They now run on `agent-framework` 1.x (tested with 1.29.0).
+
 ### Changed
 
+- **Chat.** Tool calls appear as they start, with status, arguments and result. The input grows with the text and stays usable during a run, the page follows new output until you scroll up, and messages and code have copy buttons.
+- **Accessibility.** Labels, focus order, contrast, dialogs and keyboard use reworked against WCAG 2.2 AA, with support for reduced motion.
+- **Debug panel** groups token events into one row and can be resized from the keyboard.
+- Deleting a conversation or a dataset asks first.
+
+## [0.6.0] - 2027-01-01
+
+### Fixed
+
+- **Tools failed on the default model.** `gpt-6-luna` rejects tools on Chat Completions unless `reasoning_effort` is `none`, and the clients never sent it. Both the OpenAI and Azure clients now send `none` when a request has tools and the model requires it (`gpt-6-luna`, `gpt-6-sol`, `gpt-6.1-terra`). A `reasoning_effort` you pass is left alone.
+- **`PlanBasedOrchestrator` kept going after its plan and grew without limit.** Each turn it saved the history it had sent as if the agent had just written it, so the prompt roughly doubled, and nothing stopped the run once every step was done. It now keeps only new messages, judges each step on that agent's output alone, and stops when the plan is finished. Retries also receive the evaluator's suggested improvements.
+- **Failed model calls looked like success.** When the API refused a request, `agent.run()` returned `finish_reason="stop"` and the error was missing from `response.messages`. It now returns `finish_reason="error"` with the error as the last message.
+- **Streaming left the connection half read.** The OpenAI and Azure clients stopped at the usage chunk, before the API closed the stream, which could print `aclose(): asynchronous generator is already running`. They now read to the end.
+- **`PythonREPLTool` ignored its `workspace`.** Code now runs in the workspace folder, so it can open files the agent wrote there.
+- **The Azure client assumed `gpt-6-luna` when only `azure_deployment` was given.** `model` now defaults to the deployment name.
+- **`picoagents --version` always printed 0.1.0.** It now prints the installed version.
+- **Examples.** The memory examples pass the Azure endpoint, the evaluation examples use the current `EvalRunner` arguments and the `Task`/`RunTrajectory` names, and the optimization example no longer sends `temperature`, which reasoning models reject. Examples on the OpenAI client use `gpt-6-luna`, and Claude examples use `claude-sonnet-5-5` because `claude-sonnet-4-5` is retired. The data visualization workflow draws its charts: it ran the markdown around the code and blocked its own imports. The browser example has enough actions to finish its task, and the `examples` extra includes `seaborn`.
+- **WebUI runs never reached the History page.** The web interface streamed agent and orchestrator runs without saving them, so History and the Overview's recent activity stayed empty however much you ran. The execution engine now saves every completed run through the persistence store, the same way `persist=True` does for `run()`.
+- **WebUI run timestamps were hours off.** `AgentResponse.timestamp` is naive local time, and the store stamped it as UTC, so a run made a minute ago showed as "8h ago" west of Greenwich. Naive timestamps are now read as local time and converted.
+- **History detail showed "No messages" for agent runs.** The page read `response.messages`, which only orchestrator runs have; agent runs keep theirs in `response.context.messages`. Both are read.
+- **In-memory workflows had no input form in the WebUI.** `serve(entities=[workflow])` registered the workflow without inferring its input schema, so the page said "No input schema defined" and every execution failed validation. The registry now shares the schema inference used for discovered workflows, and `serve()` names workflows from `metadata.name` instead of `entity_4`.
+- **Built-in dataset import was broken in the WebUI.** `/api/eval/builtin-datasets` returned bare names while the import panel expected objects, so every row rendered as "( tasks)" and the import request was sent without a name (422). The endpoint now returns name, description, task count and categories.
+- **Evaluation targets created in the WebUI silently ran the wrong model.** The form's template used `model` and `instructions`, which `AgentConfig.from_dict` ignored, and `from_dict` required a `name` the saved config never had. The template now uses the real keys, `model`/`instructions` are accepted as aliases, and the target's name is injected.
+- **The default evaluation judge always used OpenAI.** A run whose targets are on Azure or Anthropic scored with an OpenAI client that may have no key, and a failed judge call returned a neutral 5/10 that the results list showed as "passed". The default judge now copies the first target's provider and model, and results whose judge call failed carry a "judge failed" badge.
+- **Conversation message count never updated.** The switcher's "Conversation (0 msgs)" stayed at zero because it only refreshed when the menu opened; it now reflects each completed run.
+- **Empty assistant bubble on tool-approval turns.** A turn that stopped to ask for approval rendered an empty bubble with a token count above the banner.
+- **Cost estimates for OpenAI and Azure OpenAI clients.** Both clients now share one price table (`llm/_openai_pricing.py`) matched longest-prefix-first with date snapshots stripped. The Azure client previously substring-matched `"gpt-4"` inside `"gpt-4.1-mini"` and billed legacy GPT-4 rates ($30/$60 per MTok), about 75x too high; the OpenAI client fell back to GPT-4 rates for any model not in a three-row table. Unknown models now report `cost_estimate=0.0` with a logged warning instead of a wrong number. The table covers the gpt-6 tiers, gpt-4.1, gpt-4o and older ids.
+- **OpenTelemetry token metrics were never recorded.** `OpenTelemetryMiddleware` looked for `prompt_tokens`/`completion_tokens` on `Usage`, which has `tokens_input`/`tokens_output`, so `gen_ai.usage.input_tokens` and `output_tokens` were silently skipped. Both field sets are now read.
+- **Anthropic client resent empty assistant turns** (issue 32). An empty reply earlier in a conversation was converted to `{"role": "assistant", "content": ""}` and every later request failed with a 400. Empty assistant turns without tool calls are now dropped from the request.
+- **`picoagents[persist]` on current SQLModel.** Store timestamps are timezone-aware (`datetime.now(timezone.utc)`), which SQLModel 0.0.4x requires; naive `AgentResponse.timestamp` values are coerced on the way in. `greenlet` is now a declared dependency of the `persist` and `web` extras.
+- **`pytest.ini` was ignored.** The file used the `[tool:pytest]` header, which pytest reads only from `setup.cfg`, so `asyncio_mode`, the `integration` marker and the `-m "not integration"` default never applied. Header is now `[pytest]`.
+
+### Changed
+
+- `AgentConfig` and the WebUI evaluation judge default to `gpt-6-luna` instead of `gpt-4o-mini`, which shuts down 2027-01-14.
+- **Default models.** OpenAI and Azure OpenAI clients default to `gpt-6-luna` (OpenAI's listed replacement for `gpt-4.1-mini`, which shuts down 2027-01-14). The Anthropic client defaults to `claude-sonnet-5-5` (`claude-sonnet-4-5` retires 2026-11-30). Pass `model=` to keep an older id. Azure users need a deployment named for the new default or must pass `azure_deployment=`.
+- `openai` is pinned to `>=1.107.1,<4` instead of `==1.107.1`; the suite passes on 1.107.1 and 3.77.0.
+- **Higher minimum versions** for `pydantic`, `sqlmodel`, `fastapi`, `uvicorn`, `greenlet`, `requests`, `typing-extensions` and `python-multipart`, set to a combination that passes the full suite. Some combinations allowed before failed, such as `pydantic` 2.10 with `sqlmodel` 0.0.24.
+- `picoagents[rag]` requires `tokenizers<1`. `chromadb` 1.5.9 cannot embed text with `tokenizers` 1.0.
+- Anthropic price table gains `claude-opus-5-5` and `claude-haiku-5-5` rows.
 - **BREAKING**: `MCPClientManager.get_session()` is now `get_client()`, with no alias. The method returns an `mcp.client.Client`, and the 2026-07-28 protocol has no sessions, so the old name described something the protocol removed. Callers that used the `get_client` alias added in 0.5.0 are unaffected.
+
+### Removed
+
+- The GitHub Models example and README section. GitHub [retired the service](https://docs.github.com/en/github-models) on 2026-07-30. Any other OpenAI-compatible server works through `base_url`.
+
+### Added
+
+- **WebUI on phones.** Below 768px the sidebar is an off-canvas drawer that closes on navigation and the debug panel is a closed-by-default overlay, so the content column no longer collapses to a few words per line.
+- Orchestrator runs in the WebUI stream verbose events (`agent_selection`, `agent_execution_start`, `agent_execution_complete`), so the debug panel shows which agent is speaking.
+- GitHub Actions: the test suite on Python 3.10 to 3.14 with the MCP and OpenTelemetry extras, on the oldest allowed dependencies, and against the built package. No API keys are needed. A release workflow publishes to PyPI.
+- `tests/test_pricing_and_usage.py` covering the fixes above.
 
 ## [0.5.0] - 2026-08-10
 

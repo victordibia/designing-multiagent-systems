@@ -4,22 +4,19 @@ These examples demonstrate the same patterns from PicoAgents implemented using M
 
 ## Setup
 
+Tested with `agent-framework` 1.29.0 (Python 3.11 or later). Names from the 2025 beta releases, such as `ChatAgent` and `ai_function`, no longer exist in 1.x.
+
 ```bash
-# Install agent-framework with Azure support
-pip install agent-framework[azure]
+pip install "agent-framework>=1.29,<2"
 
-# Authentication options:
-
-# Option 1: API Key (set environment variables)
 export AZURE_OPENAI_ENDPOINT="https://your-resource.openai.azure.com/"
-export AZURE_OPENAI_CHAT_DEPLOYMENT_NAME="gpt-4.1-mini"
 export AZURE_OPENAI_API_KEY="your-api-key"
-
-# Option 2: Azure CLI (recommended for development)
-az login
-export AZURE_OPENAI_ENDPOINT="https://your-resource.openai.azure.com/"
-export AZURE_OPENAI_CHAT_DEPLOYMENT_NAME="gpt-4.1-mini"
+export AZURE_OPENAI_MODEL="gpt-4.1-mini"  # your deployment name
 ```
+
+To use the Azure CLI instead of a key, run `az login` and pass `credential=AzureCliCredential()` (from `azure.identity`) to the client. `agents/middleware.py` already signs in this way, through `DefaultAzureCredential`.
+
+The samples use `OpenAIChatCompletionClient`, which calls the Chat Completions API. Some reasoning models, such as `gpt-6-luna`, accept tools there only with `default_options={"reasoning_effort": "none"}` on the `Agent`.
 
 ## Examples
 
@@ -30,6 +27,7 @@ export AZURE_OPENAI_CHAT_DEPLOYMENT_NAME="gpt-4.1-mini"
 | `agents/basic_agent.py`       | `agents/basic-agent.py`       | Agent with weather and calculator tools |
 | `agents/memory.py`            | `agents/memory.py`            | Context provider for memory injection   |
 | `agents/structured_output.py` | `agents/structured-output.py` | Pydantic model responses                |
+| `agents/middleware.py`        | `agents/middleware.py`        | Logging, security and rate limiting     |
 
 ### Workflows
 
@@ -46,10 +44,10 @@ export AZURE_OPENAI_CHAT_DEPLOYMENT_NAME="gpt-4.1-mini"
 
 ## Key Differences from PicoAgents
 
-1. **Stateless agents**: Agent Framework agents don't store conversation history internally - use `AgentThread` for state
-2. **Context providers**: More structured approach to memory injection with `invoking()` and `invoked()` hooks
-3. **Workflow builders**: Fluent API pattern (`SequentialBuilder`, `HandoffBuilder`, etc.)
-4. **Event streaming**: All operations emit structured `WorkflowEvent` types
+1. **Stateless agents**: Agent Framework agents don't store conversation history internally - use `AgentSession` for state
+2. **Context providers**: More structured approach to memory injection with `before_run()` and `after_run()` hooks
+3. **Workflow builders**: `WorkflowBuilder` for custom graphs, and ready-made patterns (`SequentialBuilder`, `HandoffBuilder`, etc.) in `agent_framework.orchestrations`
+4. **Event streaming**: Workflows emit a single `WorkflowEvent` class; check `event.type` (`output`, `status`, `request_info`, etc.)
 
 ## Running Examples
 

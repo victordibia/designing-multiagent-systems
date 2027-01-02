@@ -18,7 +18,7 @@ from picoagents.types import OrchestrationResponse
 def get_orchestrator():
     """Create plan-based orchestrator for research and writing tasks."""
 
-    client = OpenAIChatCompletionClient(model="gpt-4.1-mini")
+    client = OpenAIChatCompletionClient(model="gpt-6-luna")
 
     # Create specialized agents
     researcher = Agent(

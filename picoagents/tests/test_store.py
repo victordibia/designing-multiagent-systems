@@ -15,8 +15,9 @@ pytest.importorskip("sqlmodel", reason="persistence extra not installed")
 
 from sqlmodel import select  # noqa: E402
 
-from picoagents.messages import AssistantMessage  # noqa: E402
+from picoagents.messages import AssistantMessage, UserMessage  # noqa: E402
 from picoagents.store._converters import (  # noqa: E402
+    _extract_task_input,
     dataset_to_db,
     db_to_dataset,
 )
@@ -127,3 +128,16 @@ async def test_eval_run_accepts_a_path_for_file_path(store):
     )
 
     assert eval_run_id
+
+
+@pytest.mark.parametrize(
+    "messages, expected",
+    [
+        ([], None),
+        ([("first", "user"), ("second", "user")], "second"),
+        ([("question", "user"), ("keep going", "hook")], "question"),
+    ],
+)
+def test_run_is_labelled_with_the_question_it_answered(messages, expected):
+    asked = [UserMessage(content=text, source=source) for text, source in messages]
+    assert _extract_task_input(asked) == expected

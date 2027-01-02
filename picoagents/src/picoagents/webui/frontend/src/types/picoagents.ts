@@ -141,11 +141,26 @@ export type Entity = AgentInfo | OrchestratorInfo | WorkflowInfo;
 // Session Management Types (metadata only)
 export interface SessionInfo {
   id: string;
+  /** First line of the first user message; empty for a new conversation. */
+  title?: string;
   entity_id: string;
   entity_type: string;
   created_at: string;
   message_count: number;
   last_activity: string;
+}
+
+/** How a run ended. "stop" is a normal finish. */
+export interface LastRun {
+  finish_reason: string;
+  detail?: string | null;
+}
+
+export interface SessionConversation {
+  session_id: string;
+  messages: Message[];
+  pending_approvals?: ToolApprovalRequest[];
+  last_run?: LastRun | null;
 }
 
 // Full session context

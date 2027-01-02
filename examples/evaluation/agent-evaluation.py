@@ -21,23 +21,23 @@ from picoagents.eval import (
 from picoagents.llm import AzureOpenAIChatCompletionClient
 from picoagents.orchestration import RoundRobinOrchestrator
 from picoagents.termination import MaxMessageTermination, TextMentionTermination
-from picoagents.types import EvalTask
+from picoagents.types import Task
 
 
 def create_tasks():
     """Create writing-focused evaluation tasks."""
     return [
-        EvalTask(
+        Task(
             name="Report",
             input="Write a report on the origins of artificial intelligence and its early development.",
             expected_output="Well-structured historical report",
         ),
-        EvalTask(
+        Task(
             name="Research",
             input="Research and write a brief analysis of renewable energy trends in 2024.",
             expected_output="Well-researched analysis",
         ),
-        EvalTask(
+        Task(
             name="Reasoning",
             input="How long would it take Eliud Kipchoge to run across the earth 10 times?",
             expected_output="If Eliud Kipchoge could maintain his marathon world record pace nonstop without rest, it would take him about 19,200 hours ≈ 800 days ≈ 2.2 years to run around the Earth 10 times.",
@@ -251,7 +251,7 @@ async def main():
         name="gpt-4.1-mini-judge",
         default_criteria=["accuracy", "helpfulness", "clarity"],
     )
-    runner = EvalRunner(judge=judge, parallel=False)  # Sequential for stability
+    runner = EvalRunner(judge=judge)  # Sequential for stability
 
     print(f"Evaluating {len(configurations)} systems on {len(tasks)} tasks")
 

@@ -7,14 +7,52 @@ import type {
   Entity,
   HealthResponse,
   RunEntityRequest,
+  SessionConversation,
   SessionInfo,
   StreamEvent,
 } from "@/types";
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL !== undefined
-    ? import.meta.env.VITE_API_BASE_URL
-    : "http://localhost:8080";
+/** The server that served this page, except under `yarn dev`, where the page
+ *  comes from Vite and the API from a PicoAgents server on its default port. */
+export const API_BASE_URL: string =
+  import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? "http://localhost:8080" : "");
+
+/** An error answer from the server, with the reason it gave. */
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+export async function toApiError(response: Response): Promise<ApiError> {
+  let detail: unknown;
+  try {
+    detail = (await response.json()).detail;
+  } catch {
+    // Not JSON: fall back to the status line.
+  }
+  const message =
+    typeof detail === "string" ? detail : `${response.status} ${response.statusText}`.trim();
+  return new ApiError(message, response.status);
+}
+
+export const SERVER_UNREACHABLE = "picoagents:unreachable";
+
+/** fetch that turns a failed connection into a readable error and announces
+ *  it, so the app can show that the server is gone and watch for its return. */
+export async function serverFetch(url: string, options?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, options);
+  } catch (error) {
+    if (options?.signal?.aborted) throw error;
+    window.dispatchEvent(new Event(SERVER_UNREACHABLE));
+    throw new Error("The PicoAgents server is not responding.");
+  }
+}
 
 class ApiClient {
   private baseUrl: string;
@@ -29,7 +67,7 @@ class ApiClient {
   ): Promise<T> {
     const url = `${this.baseUrl}${endpoint}`;
 
-    const response = await fetch(url, {
+    const response = await serverFetch(url, {
       headers: {
         "Content-Type": "application/json",
         ...options.headers,
@@ -38,9 +76,7 @@ class ApiClient {
     });
 
     if (!response.ok) {
-      throw new Error(
-        `API request failed: ${response.status} ${response.statusText}`
-      );
+      throw await toApiError(response);
     }
 
     return response.json();
@@ -58,7 +94,7 @@ class ApiClient {
 
 
   async deleteEntity(entityId: string): Promise<{ status: string; entity_id: string; message: string }> {
-    return this.request(`/api/entities/${entityId}`, {
+    return this.request(`/api/entities/${encodeURIComponent(entityId)}`, {
       method: "DELETE",
     });
   }
@@ -102,10 +138,7 @@ class ApiClient {
   }
 
 
-  async getSessionMessages(sessionId: string): Promise<{
-    session_id: string;
-    messages: any[];
-  }> {
+  async getSessionMessages(sessionId: string): Promise<SessionConversation> {
     return this.request(`/api/sessions/${sessionId}/messages`);
   }
 
@@ -121,9 +154,9 @@ class ApiClient {
     request: RunEntityRequest,
     abortSignal?: AbortSignal
   ): AsyncGenerator<StreamEvent, void, unknown> {
-    const endpoint = `/api/entities/${entityId}/run/stream`;
+    const endpoint = `/api/entities/${encodeURIComponent(entityId)}/run/stream`;
 
-    const response = await fetch(`${this.baseUrl}${endpoint}`, {
+    const response = await serverFetch(`${this.baseUrl}${endpoint}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -134,7 +167,7 @@ class ApiClient {
     });
 
     if (!response.ok) {
-      throw new Error(`Streaming request failed: ${response.status}`);
+      throw await toApiError(response);
     }
 
     const reader = response.body?.getReader();

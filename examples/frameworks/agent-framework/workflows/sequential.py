@@ -12,16 +12,17 @@ In Agent Framework, we use SequentialBuilder with agents.
 Run: python examples/frameworks/agent-framework/workflows/sequential.py
 
 Prerequisites:
-    - pip install agent-framework[azure]
-    - Set AZURE_OPENAI_ENDPOINT and AZURE_OPENAI_CHAT_DEPLOYMENT_NAME
-    - Either set AZURE_OPENAI_API_KEY or run `az login` for Azure CLI auth
+    - pip install "agent-framework>=1.29,<2"
+    - Set AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY and AZURE_OPENAI_MODEL
+      (your deployment name)
 """
 
 import asyncio
 import os
 
-from agent_framework import AgentRunUpdateEvent, SequentialBuilder
-from agent_framework.azure import AzureOpenAIChatClient
+from agent_framework import Agent, AgentResponseUpdate
+from agent_framework.openai import OpenAIChatCompletionClient
+from agent_framework.orchestrations import SequentialBuilder
 
 
 async def main():
@@ -29,14 +30,14 @@ async def main():
     print("=== Sequential Workflow Example (Agent Framework) ===\n")
 
     # Create Azure client
-    client = AzureOpenAIChatClient(
-        deployment_name=os.environ.get(
-            "AZURE_OPENAI_CHAT_DEPLOYMENT_NAME", "gpt-4.1-mini"
-        ),
+    client = OpenAIChatCompletionClient(
+        model=os.environ.get("AZURE_OPENAI_MODEL", "gpt-4.1-mini"),
+        azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
     )
 
     # Create specialized agents
-    researcher = client.create_agent(
+    researcher = Agent(
+        client=client,
         name="researcher",
         instructions=(
             "You are a researcher. Provide 2-3 key facts and data points "
@@ -44,7 +45,8 @@ async def main():
         ),
     )
 
-    writer = client.create_agent(
+    writer = Agent(
+        client=client,
         name="writer",
         instructions=(
             "You are a writer. Take the research provided and turn it into "
@@ -52,7 +54,8 @@ async def main():
         ),
     )
 
-    editor = client.create_agent(
+    editor = Agent(
+        client=client,
         name="editor",
         instructions=(
             "You are an editor. Review the content and make minor improvements "
@@ -62,11 +65,11 @@ async def main():
 
     # Build sequential workflow using SequentialBuilder
     # This is equivalent to PicoAgents' Workflow.chain()
-    workflow = (
-        SequentialBuilder()
-        .participants([researcher, writer, editor])
-        .build()
-    )
+    # output_from="all" streams every agent, not only the last one
+    workflow = SequentialBuilder(
+        participants=[researcher, writer, editor],
+        output_from="all",
+    ).build()
 
     # Run the workflow
     task = "Write about the benefits of electric vehicles"
@@ -74,8 +77,8 @@ async def main():
     print("=== Workflow Execution ===\n")
 
     current_agent = None
-    async for event in workflow.run_stream(task):
-        if isinstance(event, AgentRunUpdateEvent):
+    async for event in workflow.run(task, stream=True):
+        if event.type == "output" and isinstance(event.data, AgentResponseUpdate):
             # Print agent header when switching
             if current_agent != event.executor_id:
                 if current_agent is not None:
@@ -84,7 +87,7 @@ async def main():
                 current_agent = event.executor_id
 
             # Print streamed text
-            if event.data and event.data.text:
+            if event.data.text:
                 print(event.data.text, end="", flush=True)
 
     print("\n\n=== Workflow Complete ===")

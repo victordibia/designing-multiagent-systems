@@ -11,6 +11,8 @@ import pandas as pd
 import pytest
 from models import DataSummaryResult, VisualizationConfig, VisualizationGoal
 from steps import (
+    SAFE_BUILTINS,
+    extract_code,
     generate_visualization_goals,
     load_and_summarize_data,
     validate_code_safety,
@@ -49,6 +51,21 @@ async def test_data_loading():
 
     finally:
         Path(test_file).unlink()
+
+
+def test_code_is_taken_out_of_a_markdown_reply():
+    """Models often wrap code in a fence with text around it."""
+    reply = "Here you go:\n```python\nchart = df.plot()\n```\nIt shows age."
+    assert extract_code(reply) == "chart = df.plot()\n"
+    assert extract_code("chart = df.plot()") == "chart = df.plot()"
+
+
+def test_generated_code_can_import_only_the_plotting_libraries():
+    exec("import numpy as np\nx = np.sum([1, 2])", {"__builtins__": SAFE_BUILTINS})
+    with pytest.raises(ImportError):
+        exec("import socket", {"__builtins__": SAFE_BUILTINS})
+    with pytest.raises(NameError):
+        exec("open('x')", {"__builtins__": SAFE_BUILTINS})
 
 
 def test_code_safety_validation():

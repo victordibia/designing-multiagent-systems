@@ -57,7 +57,7 @@ async def main():
         return
 
     # Create model client
-    model = OpenAIChatCompletionClient(model="gpt-4.1-mini", api_key=api_key)
+    model = OpenAIChatCompletionClient(model="gpt-6-luna", api_key=api_key)
 
     # Create agent with tools
     agent = Agent(

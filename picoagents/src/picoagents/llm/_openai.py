@@ -33,6 +33,8 @@ except ImportError:
 from .._component_config import Component
 from ..messages import AssistantMessage, Message, ToolCallRequest
 from ..types import ChatCompletionChunk, ChatCompletionResult, Usage
+from ._openai_pricing import estimate_cost
+from ._openai_reasoning import allow_tools
 from ._base import (
     AuthenticationError,
     BaseChatCompletionClient,
@@ -45,7 +47,7 @@ from ._base import (
 class OpenAIChatCompletionClientConfig(BaseModel):
     """Configuration for OpenAIChatCompletionClient serialization."""
 
-    model: str = "gpt-4.1-mini"
+    model: str = "gpt-6-luna"
     api_key: Optional[str] = None
     base_url: Optional[str] = None
     organization: Optional[str] = None
@@ -68,7 +70,7 @@ class OpenAIChatCompletionClient(
 
     def __init__(
         self,
-        model: str = "gpt-4.1-mini",
+        model: str = "gpt-6-luna",
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
         organization: Optional[str] = None,
@@ -78,8 +80,8 @@ class OpenAIChatCompletionClient(
         Initialize OpenAI client.
 
         Args:
-            model: OpenAI model name. For structured output, use "gpt-4o-mini" or "gpt-4o-2024-08-06"+
-                   For vision (MultiModalMessage with images), use "gpt-4o", "gpt-4o-mini", or "gpt-4-vision-preview"
+            model: OpenAI model name. The default supports tools, structured
+                   output and images (MultiModalMessage).
             api_key: OpenAI API key (will use OPENAI_API_KEY env var if not provided)
             base_url: Custom base URL for API calls
             organization: OpenAI organization ID
@@ -123,6 +125,7 @@ class OpenAIChatCompletionClient(
             if tools:
                 request_params["tools"] = tools
                 request_params["tool_choice"] = "auto"
+                allow_tools(request_params, self.model)
 
             # Add structured output if requested
             if output_format:
@@ -278,31 +281,27 @@ class OpenAIChatCompletionClient(
             if tools:
                 request_params["tools"] = tools
                 request_params["tool_choice"] = "auto"
+                allow_tools(request_params, self.model)
 
             # Make streaming API call
             stream = await self.client.chat.completions.create(**request_params)
 
             accumulated_content = ""
             tool_call_chunks = {}
+            final_usage: Optional[Usage] = None
 
             async for chunk in stream:
                 # Handle usage-only chunk (comes AFTER finish_reason, has empty choices array)
                 if hasattr(chunk, "usage") and chunk.usage and (not chunk.choices or len(chunk.choices) == 0):
-                    # This is the final usage-only chunk
-                    usage_data = Usage(
+                    # Keep reading so the connection closes cleanly; reported below
+                    final_usage = Usage(
                         duration_ms=0,  # Duration tracked at agent level
                         llm_calls=1,
                         tokens_input=chunk.usage.prompt_tokens,
                         tokens_output=chunk.usage.completion_tokens,
                         tool_calls=0,  # Tool calls tracked at agent level
                     )
-                    yield ChatCompletionChunk(
-                        content="",
-                        is_complete=True,
-                        tool_call_chunk=None,
-                        usage=usage_data,
-                    )
-                    break
+                    continue
 
                 if not chunk.choices:
                     continue
@@ -362,6 +361,14 @@ class OpenAIChatCompletionClient(
                     # Don't yield completion yet - wait for usage chunk
                     continue
 
+            if final_usage:
+                yield ChatCompletionChunk(
+                    content="",
+                    is_complete=True,
+                    tool_call_chunk=None,
+                    usage=final_usage,
+                )
+
         except OpenAIAuthError as e:
             raise AuthenticationError(f"OpenAI authentication failed: {str(e)}")
         except OpenAIRateLimitError as e:
@@ -375,7 +382,8 @@ class OpenAIChatCompletionClient(
         """
         Estimate the cost of the API call based on token usage.
 
-        Note: These are approximate rates and may not reflect current pricing.
+        Prices come from the shared table in ``_openai_pricing``; an unknown
+        model id reports 0.0 and logs a warning rather than guessing.
 
         Args:
             usage: OpenAI usage object
@@ -383,21 +391,7 @@ class OpenAIChatCompletionClient(
         Returns:
             Estimated cost in USD
         """
-        # Approximate pricing (as of 2024, rates may vary)
-        pricing = {
-            "gpt-4": {"input": 0.03 / 1000, "output": 0.06 / 1000},
-            "gpt-4-turbo": {"input": 0.01 / 1000, "output": 0.03 / 1000},
-            "gpt-3.5-turbo": {"input": 0.0005 / 1000, "output": 0.0015 / 1000},
-        }
-
-        model_pricing = pricing.get(
-            self.model, pricing["gpt-4"]
-        )  # Default to GPT-4 pricing
-
-        input_cost = usage.prompt_tokens * model_pricing["input"]
-        output_cost = usage.completion_tokens * model_pricing["output"]
-
-        return input_cost + output_cost
+        return estimate_cost(usage.prompt_tokens, usage.completion_tokens, self.model)
 
     def _make_schema_compatible(self, schema: Dict[str, Any]) -> Dict[str, Any]:
         """

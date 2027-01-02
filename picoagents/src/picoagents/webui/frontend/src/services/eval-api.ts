@@ -3,6 +3,7 @@
  * Mirrors the REST endpoints in _runs_router.py and _eval_router.py.
  */
 
+import { API_BASE_URL, serverFetch, toApiError } from "@/services/api";
 import type {
   Run,
   RunData,
@@ -13,11 +14,6 @@ import type {
   EvalRun,
   EvalResult,
 } from "@/types/eval";
-
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL !== undefined
-    ? import.meta.env.VITE_API_BASE_URL
-    : "http://localhost:8080";
 
 class EvalApiClient {
   private baseUrl: string;
@@ -31,7 +27,7 @@ class EvalApiClient {
     options: RequestInit = {}
   ): Promise<T> {
     const url = `${this.baseUrl}${endpoint}`;
-    const response = await fetch(url, {
+    const response = await serverFetch(url, {
       headers: {
         "Content-Type": "application/json",
         ...options.headers,
@@ -40,10 +36,7 @@ class EvalApiClient {
     });
 
     if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      throw new Error(
-        `API ${response.status}: ${detail || response.statusText}`
-      );
+      throw await toApiError(response);
     }
 
     return response.json();
@@ -227,7 +220,7 @@ class EvalApiClient {
 
   async exportEvalRun(evalRunId: string): Promise<Blob> {
     const url = `${this.baseUrl}/api/eval/runs/${evalRunId}/export`;
-    const response = await fetch(url);
+    const response = await serverFetch(url);
     if (!response.ok) throw new Error(`Export failed: ${response.status}`);
     return response.blob();
   }

@@ -142,7 +142,7 @@ class TestAgentConfig:
 
         assert config.name == "test"
         assert config.model_provider == "openai"
-        assert config.model_name == "gpt-4o-mini"
+        assert config.model_name == "gpt-6-luna"
         assert config.compaction is None
         assert config.token_budget == 50_000
         assert config.max_iterations == 30

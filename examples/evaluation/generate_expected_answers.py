@@ -181,7 +181,7 @@ async def main():
 
     for i, result in enumerate(results, 1):
         print(f"\n# Task {i}")
-        print(f'EvalTask(')
+        print(f'Task(')
         print(f'    name="Tool-Heavy-{i}",')
         print(f'    input="""{result["question"]}""",')
         print(f'    expected_output="""{result["expected_answer"][:300]}...""",  # Truncated, see expected_answers.json')

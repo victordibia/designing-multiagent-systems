@@ -107,7 +107,7 @@ async def main():
         )
     elif os.getenv("OPENAI_API_KEY"):
         model_client = OpenAIChatCompletionClient(
-            model="gpt-4o-mini",
+            model="gpt-6-luna",
             api_key=os.getenv("OPENAI_API_KEY"),
         )
     else:

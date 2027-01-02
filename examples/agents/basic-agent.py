@@ -31,7 +31,7 @@ agent = Agent(
     name="basic_assistant",
     description="A helpful assistant with weather and calculator tools",
     instructions="You are a helpful assistant with access to weather and calculation tools. Use them when appropriate.",
-    model_client=OpenAIChatCompletionClient(model="gpt-4.1-mini"),
+    model_client=OpenAIChatCompletionClient(model="gpt-6-luna"),
     tools=[get_weather, calculate],
     example_tasks=[
         "What's the weather in San Francisco?",

@@ -10,10 +10,19 @@ The agent receives this context but does not control what gets stored.
 """
 
 import asyncio
+import os
 
 from picoagents import Agent
 from picoagents.llm import AzureOpenAIChatCompletionClient
 from picoagents.memory import ListMemory, MemoryContent
+
+
+def make_client() -> AzureOpenAIChatCompletionClient:
+    return AzureOpenAIChatCompletionClient(
+        azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
+        azure_deployment=os.environ.get("AZURE_OPENAI_DEPLOYMENT", "gpt-4.1-mini"),
+        api_key=os.environ["AZURE_OPENAI_API_KEY"],
+    )
 
 
 async def demo_list_memory():
@@ -24,7 +33,7 @@ async def demo_list_memory():
     automatically injects this context into the agent's prompts.
     """
     # Initialize model client
-    client = AzureOpenAIChatCompletionClient(model="gpt-4.1-mini")
+    client = make_client()
 
     # Create memory - application manages storage
     memory = ListMemory(max_memories=100)
@@ -93,7 +102,7 @@ async def demo_memory_query():
     print("=" * 60)
     print()
 
-    client = AzureOpenAIChatCompletionClient(model="gpt-4.1-mini")
+    client = make_client()
     memory = ListMemory(max_memories=100)
 
     # Store various facts

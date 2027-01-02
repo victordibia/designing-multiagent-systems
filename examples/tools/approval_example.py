@@ -101,7 +101,7 @@ async def handle_approvals_interactive(agent: Agent, initial_task: str):
 
     # Print final result
     print("\n" + "="*50)
-    print("TASK COMPLETED")
+    print("RUN FINISHED")
     print("="*50)
 
     # Show the conversation history
