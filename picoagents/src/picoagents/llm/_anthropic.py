@@ -48,7 +48,7 @@ logger = logging.getLogger(__name__)
 class AnthropicChatCompletionClientConfig(BaseModel):
     """Configuration for AnthropicChatCompletionClient serialization."""
 
-    model: str = "claude-sonnet-4-5"  # Sonnet supports structured outputs
+    model: str = "claude-sonnet-5-5"  # Sonnet supports structured outputs
     api_key: Optional[str] = None
     base_url: Optional[str] = None
     config: Dict[str, Any] = {}
@@ -70,7 +70,7 @@ class AnthropicChatCompletionClient(
 
     def __init__(
         self,
-        model: str = "claude-sonnet-4-5",
+        model: str = "claude-sonnet-5-5",
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
         **kwargs: Any,
@@ -79,7 +79,7 @@ class AnthropicChatCompletionClient(
         Initialize Anthropic client.
 
         Args:
-            model: Anthropic model name (e.g., "claude-sonnet-4-5", "claude-opus-4-1")
+            model: Anthropic model name (e.g., "claude-sonnet-5-5", "claude-opus-5-5")
                    Note: Only Sonnet 4.5 and Opus 4.1 support structured outputs
             api_key: Anthropic API key (will use ANTHROPIC_API_KEY env var if not provided)
             base_url: Custom base URL for API calls
@@ -454,6 +454,11 @@ class AnthropicChatCompletionClient(
                         ],
                     }
                 )
+            elif isinstance(msg, AssistantMessage) and not msg.content:
+                # Anthropic rejects an assistant turn with empty content (issue 32):
+                # an empty reply earlier in the conversation would otherwise be
+                # resent on every later turn and fail with a 400. Drop it.
+                continue
             else:
                 # Regular text messages
                 api_messages.append({"role": msg.role, "content": msg.content})
@@ -532,7 +537,7 @@ class AnthropicChatCompletionClient(
             Estimated cost in USD
         """
         # Base per-token rates, from the published per-MTok prices. Verified
-        # against platform.claude.com/docs/en/about-claude/pricing (Aug 2026).
+        # against platform.claude.com/docs/en/about-claude/pricing (Nov 2026).
         #
         # Ordered most-specific prefix first and matched in order, because the
         # prefixes nest: "claude-opus-4-5" also startswith "claude-opus-4", and
@@ -544,6 +549,7 @@ class AnthropicChatCompletionClient(
         M = 1_000_000
         pricing: List[Tuple[str, Dict[str, float]]] = [
             ("claude-fable-5", {"input": 10 / M, "output": 50 / M}),
+            ("claude-opus-5-5", {"input": 4 / M, "output": 20 / M}),
             ("claude-opus-5", {"input": 5 / M, "output": 25 / M}),
             ("claude-opus-4-8", {"input": 5 / M, "output": 25 / M}),
             ("claude-opus-4-7", {"input": 5 / M, "output": 25 / M}),
@@ -552,6 +558,7 @@ class AnthropicChatCompletionClient(
             ("claude-opus-4", {"input": 15 / M, "output": 75 / M}),
             ("claude-sonnet-5", {"input": 2 / M, "output": 10 / M}),
             ("claude-sonnet-4", {"input": 3 / M, "output": 15 / M}),
+            ("claude-haiku-5-5", {"input": 0.10 / M, "output": 0.50 / M}),
             ("claude-haiku-4-5", {"input": 1 / M, "output": 5 / M}),
             # legacy ids, retained for older configs and saved runs
             ("claude-3-5-sonnet", {"input": 3 / M, "output": 15 / M}),
@@ -572,8 +579,8 @@ class AnthropicChatCompletionClient(
             # an unknown model produces a plausible number that is wrong, which
             # is worse than a number you know to distrust.
             logger.warning(
-                "No pricing entry for model %r; estimating at Sonnet 4.5 rates "
-                "($3/$15 per MTok). Reported cost may be inaccurate.",
+                "No pricing entry for model %r; estimating at $3/$15 per MTok. "
+                "Reported cost may be inaccurate.",
                 self.model,
             )
             model_pricing = {"input": 3 / M, "output": 15 / M}

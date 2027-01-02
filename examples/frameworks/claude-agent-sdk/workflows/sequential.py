@@ -200,7 +200,7 @@ async def run_sequential_workflow():
     print("Workflow: Research → Outline → Draft → Review\n")
 
     options = ClaudeAgentOptions(
-        model="claude-sonnet-4-5",
+        model="claude-sonnet-5-5",
         system_prompt=(
             "You are a content creation assistant. Execute workflows "
             "step by step using the available tools. After each step, "
@@ -263,7 +263,7 @@ async def run_chained_queries():
     print("For simpler workflows, you can chain independent query() calls.\n")
 
     options = ClaudeAgentOptions(
-        model="claude-sonnet-4-5",
+        model="claude-sonnet-5-5",
         system_prompt="You are a helpful assistant. Be very concise.",
         permission_mode="bypassPermissions",
         max_turns=3,

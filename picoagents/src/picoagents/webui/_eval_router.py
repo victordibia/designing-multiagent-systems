@@ -134,10 +134,25 @@ async def import_builtin(request: Request, body: ImportBuiltinRequest):
 
 @router.get("/builtin-datasets")
 async def list_builtins(request: Request):
-    """List available built-in datasets."""
-    from ..eval._dataset import list_builtin_datasets
+    """List built-in datasets with the metadata the import panel shows."""
+    from ..eval._dataset import list_builtin_datasets, load_builtin_dataset
 
-    return list_builtin_datasets()
+    out = []
+    for name in list_builtin_datasets():
+        try:
+            ds = load_builtin_dataset(name)
+        except Exception as e:  # a malformed bundled file should not hide the rest
+            logger.warning(f"Skipping built-in dataset {name}: {e}")
+            continue
+        out.append(
+            {
+                "name": name,
+                "description": ds.description or "",
+                "task_count": len(ds.tasks),
+                "categories": ds.categories,
+            }
+        )
+    return out
 
 
 @router.get("/datasets/{dataset_id}")

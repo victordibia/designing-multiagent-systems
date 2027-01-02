@@ -4,6 +4,7 @@
  */
 
 import { useState } from "react";
+import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -87,6 +88,12 @@ const EXAMPLES: Example[] = [
   },
 ];
 
+const SECTIONS = [
+  { category: "agent", title: "Agents" },
+  { category: "workflow", title: "Workflows" },
+  { category: "orchestrator", title: "Orchestrators" },
+] as const;
+
 const getCategoryIcon = (category: string) => {
   switch (category) {
     case "agent":
@@ -153,12 +160,6 @@ export function ExamplesGallery({ onExampleLoaded }: ExamplesGalleryProps) {
     }
   };
 
-  const groupedExamples = {
-    agent: EXAMPLES.filter((e) => e.category === "agent"),
-    workflow: EXAMPLES.filter((e) => e.category === "workflow"),
-    orchestrator: EXAMPLES.filter((e) => e.category === "orchestrator"),
-  };
-
   const renderExampleCard = (example: Example) => {
     const Icon = getCategoryIcon(example.category);
     const isLoading = loadingExamples.has(example.id);
@@ -166,7 +167,7 @@ export function ExamplesGallery({ onExampleLoaded }: ExamplesGalleryProps) {
     const error = errorExamples.get(example.id);
 
     return (
-      <Card key={example.id} className="p-4 hover:shadow-md transition-shadow">
+      <Card key={example.id} className="p-4">
         <div className="flex flex-col gap-3">
           {/* Header */}
           <div className="flex items-start justify-between">
@@ -186,7 +187,7 @@ export function ExamplesGallery({ onExampleLoaded }: ExamplesGalleryProps) {
 
           {/* Error Message */}
           {error && (
-            <div className="flex items-start gap-2 text-xs text-destructive bg-destructive/10 p-2 rounded">
+            <div role="alert" className="flex items-start gap-2 text-xs text-destructive bg-destructive/10 p-2 rounded">
               <AlertCircle className="h-3 w-3 mt-0.5 flex-shrink-0" />
               <span>{error}</span>
             </div>
@@ -198,12 +199,13 @@ export function ExamplesGallery({ onExampleLoaded }: ExamplesGalleryProps) {
             variant={isLoaded ? "outline" : "default"}
             onClick={() => handleLoadExample(example)}
             disabled={isLoading || isLoaded}
+            aria-label={`${isLoaded ? "Loaded" : "Load example"}: ${example.title}`}
             className="w-full"
           >
             {isLoading && <LoadingSpinner size="sm" className="mr-2" />}
             {isLoaded && <CheckCircle2 className="h-4 w-4 mr-2" />}
             {!isLoading && !isLoaded && <Download className="h-4 w-4 mr-2" />}
-            {isLoading ? "Loading..." : isLoaded ? "Loaded" : "Try Example"}
+            {isLoading ? "Loading..." : isLoaded ? "Loaded" : "Load example"}
           </Button>
         </div>
       </Card>
@@ -211,56 +213,26 @@ export function ExamplesGallery({ onExampleLoaded }: ExamplesGalleryProps) {
   };
 
   return (
-    <div className="w-full max-w-6xl p-4">
-      {/* Header */}
-      <div className="mb-6">
-        <h2 className="text-lg font-semibold mb-2">Try Example Agents, Workflows & Orchestrators</h2>
-        <p className="text-muted-foreground">
-          Get started by loading an example from the repository
-        </p>
-      </div>
-
+    <div className="flex h-full flex-col">
+      <PageHeader
+        title="Examples"
+        description="Load an example from the PicoAgents repository. It is registered in this session only; nothing is written to your project."
+      />
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">
       {/* Categories */}
-      <div className="space-y-8">
-        {/* Agents */}
-        <div>
-          <div className="flex items-center gap-2 mb-4">
-            <Bot className="h-5 w-5" />
-            <h3 className="text-lg font-semibold">Agents</h3>
-            <Badge variant="secondary">{groupedExamples.agent.length}</Badge>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {groupedExamples.agent.map(renderExampleCard)}
-          </div>
-        </div>
-
-        {/* Workflows */}
-        {groupedExamples.workflow.length > 0 && (
-          <div>
-            <div className="flex items-center gap-2 mb-4">
-              <Workflow className="h-5 w-5" />
-              <h3 className="text-lg font-semibold">Workflows</h3>
-              <Badge variant="secondary">{groupedExamples.workflow.length}</Badge>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {groupedExamples.workflow.map(renderExampleCard)}
-            </div>
-          </div>
-        )}
-
-        {/* Orchestrators */}
-        {groupedExamples.orchestrator.length > 0 && (
-          <div>
-            <div className="flex items-center gap-2 mb-4">
-              <Users className="h-5 w-5" />
-              <h3 className="text-lg font-semibold">Orchestrators</h3>
-              <Badge variant="secondary">{groupedExamples.orchestrator.length}</Badge>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {groupedExamples.orchestrator.map(renderExampleCard)}
-            </div>
-          </div>
-        )}
+      <div className="max-w-6xl space-y-6">
+        {SECTIONS.map(({ category, title }) => {
+          const examples = EXAMPLES.filter((example) => example.category === category);
+          return (
+            <section key={category} aria-label={title}>
+              <h2 className="mb-3 text-sm font-semibold">{title}</h2>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                {examples.map(renderExampleCard)}
+              </div>
+            </section>
+          );
+        })}
+      </div>
       </div>
     </div>
   );

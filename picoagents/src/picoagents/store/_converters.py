@@ -7,7 +7,25 @@ serialization methods (model_dump, to_dict) wherever possible.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
+
+
+def _utcnow() -> datetime:
+    """Timezone-aware UTC now. SQLModel 0.0.4x rejects naive datetimes."""
+    return datetime.now(timezone.utc)
+
+
+def _aware(dt: datetime) -> datetime:
+    """Coerce a naive datetime to timezone-aware UTC.
+
+    Responses and events stamp themselves with ``datetime.now()``, which is
+    naive *local* time, so a naive value is read as local and converted; a
+    bare ``replace(tzinfo=utc)`` would shift it by the machine's UTC offset
+    and the History page would show fresh runs as hours old.
+    """
+    if dt.tzinfo is not None:
+        return dt.astimezone(timezone.utc)
+    return dt.astimezone().astimezone(timezone.utc)
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from ._models import (
@@ -29,14 +47,17 @@ if TYPE_CHECKING:
     from ..types import AgentResponse, OrchestrationResponse
 
 
-def _extract_task_input(response: AgentResponse) -> Optional[str]:
-    """Extract first user message from an agent response, truncated."""
-    if response.context:
-        for msg in response.context.messages:
-            if hasattr(msg, "role") and getattr(msg, "role", None) == "user":
-                content = msg.content
-                return content[:500] if len(content) > 500 else content
-    return None
+def _extract_task_input(messages: List[Any]) -> Optional[str]:
+    """Return the question the run answered, truncated.
+
+    In a longer conversation that is the last thing the user wrote, not the
+    first. Messages added by hooks and orchestrators have their own source.
+    """
+    asked = [m for m in messages if getattr(m, "role", None) == "user"]
+    from_user = [m for m in asked if m.source == "user"]
+    if from_user:
+        return from_user[-1].content[:500]
+    return asked[0].content[:500] if asked else None
 
 
 def _get_model_name(obj: Any) -> Optional[str]:
@@ -64,7 +85,9 @@ def agent_response_to_db_run(
         model=_get_model_name(agent),
         status="completed" if response.finish_reason == "stop" else response.finish_reason,
         finish_reason=response.finish_reason,
-        task_input=_extract_task_input(response),
+        task_input=_extract_task_input(
+            response.context.messages if response.context else []
+        ),
         duration_ms=response.usage.duration_ms,
         tokens_input=response.usage.tokens_input,
         tokens_output=response.usage.tokens_output,
@@ -73,7 +96,7 @@ def agent_response_to_db_run(
         cost_estimate=response.usage.cost_estimate,
         trace_id=trace_id,
         tags=tags,
-        created_at=response.timestamp or datetime.utcnow(),
+        created_at=_aware(response.timestamp) if response.timestamp else _utcnow(),
     )
 
 
@@ -84,21 +107,13 @@ def orchestration_response_to_db_run(
     tags: Optional[List[str]] = None,
 ) -> DBRun:
     """Convert an OrchestrationResponse to a DBRun row."""
-    # Extract first user message from orchestration messages
-    task_input = None
-    for msg in response.messages:
-        if hasattr(msg, "role") and getattr(msg, "role", None) == "user":
-            content = msg.content
-            task_input = content[:500] if len(content) > 500 else content
-            break
-
     return DBRun(
         run_type="orchestrator",
         agent_name=orchestrator.name or orchestrator.__class__.__name__,
         model=None,  # orchestrators use multiple models
         status="completed",
         finish_reason=response.stop_message.source if response.stop_message else "completed",
-        task_input=task_input,
+        task_input=_extract_task_input(response.messages),
         duration_ms=response.usage.duration_ms,
         tokens_input=response.usage.tokens_input,
         tokens_output=response.usage.tokens_output,
@@ -253,7 +268,7 @@ def eval_results_to_db(
         total_tasks=len(results.task_ids) * len(results.target_names),
         completed_tasks=len(results.task_ids) * len(results.target_names),
         file_path=file_path,
-        completed_at=datetime.utcnow(),
+        completed_at=_utcnow(),
     )
 
     db_results = []

@@ -681,6 +681,8 @@ class Agent(Component[AgentConfig], BaseAgent):
                     )
                     yield error_message
                     messages_yielded.append(error_message)
+                    working_context.add_message(error_message)
+                    llm_finish_reason = "error"
                     break
 
             # Emit task completion event
@@ -776,6 +778,7 @@ class Agent(Component[AgentConfig], BaseAgent):
             )
             yield error_message
             messages_yielded.append(error_message)
+            working_context.add_message(error_message)
 
             # Yield final AgentResponse even for errors
             duration_ms = int((time.time() - start_time) * 1000)
@@ -1033,7 +1036,9 @@ class Agent(Component[AgentConfig], BaseAgent):
                 from ..types import ToolResult
 
                 async def _tool_call(data):
-                    task = asyncio.create_task(tool.execute(data.parameters))
+                    task = asyncio.create_task(
+                        tool.execute_with_context(data.parameters, working_context)
+                    )
                     if cancellation_token:
                         cancellation_token.link_future(task)
                     return await task

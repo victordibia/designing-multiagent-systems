@@ -5,7 +5,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { ChevronRight, Clock, Cpu, History, RefreshCw, Search, Trash2, Zap } from "lucide-react";
+import { History, RefreshCw, Search, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -13,11 +13,12 @@ import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
+import { ListRow } from "@/components/shared/list-row";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { RunDetail } from "@/components/runs/run-detail";
 import { navigate } from "@/lib/router";
-import { clickableProps } from "@/lib/utils";
+import { formatDuration, plural } from "@/lib/utils";
 import { evalApiClient } from "@/services/eval-api";
 import type { Entity } from "@/types";
 import type { Run } from "@/types/eval";
@@ -141,14 +142,22 @@ export function RunsView({ selectedRunId, entities = [] }: RunsViewProps) {
         title="History"
         description="Recorded executions of agents, orchestrators, and evaluation tasks."
         actions={
-          <Button variant="ghost" size="sm" className="h-8" onClick={loadRuns} aria-label="Refresh">
-            <RefreshCw className="size-3.5" />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            onClick={loadRuns}
+            aria-label="Refresh"
+            title="Refresh"
+          >
+            <RefreshCw />
           </Button>
         }
       />
 
-      <div className="flex shrink-0 items-center gap-3 border-b px-4 py-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2">
         <SegmentedControl
+          label="Kind of run"
           value={filter}
           onValueChange={setFilter}
           options={[
@@ -158,13 +167,14 @@ export function RunsView({ selectedRunId, entities = [] }: RunsViewProps) {
             { value: "eval_task", label: "Evaluation tasks" },
           ]}
         />
-        <div className="relative ml-auto w-64">
+        <div className="relative min-w-48 flex-1 sm:ml-auto sm:max-w-64">
           <Search className="absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Search history..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="h-8 pl-7 text-xs"
+            aria-label="Search history"
+            className="h-8 pl-7"
           />
         </div>
       </div>
@@ -218,16 +228,15 @@ export function RunsView({ selectedRunId, entities = [] }: RunsViewProps) {
             }
           />
         ) : (
-          <div className="divide-y">
+          <ul className="divide-y">
             {filteredRuns.map((run) => (
               <RunRow
                 key={run.id}
                 run={run}
-                onSelect={() => navigate(`/history/${encodeURIComponent(run.id)}`)}
                 onDelete={() => setPendingDelete(run)}
               />
             ))}
-          </div>
+          </ul>
         )}
       </div>
 
@@ -243,71 +252,45 @@ export function RunsView({ selectedRunId, entities = [] }: RunsViewProps) {
   );
 }
 
-function RunRow({
-  run,
-  onSelect,
-  onDelete,
-}: {
-  run: Run;
-  onSelect: () => void;
-  onDelete: () => void;
-}) {
-  const dur =
-    run.duration_ms >= 1000
-      ? `${(run.duration_ms / 1000).toFixed(1)}s`
-      : `${run.duration_ms}ms`;
-
+function RunRow({ run, onDelete }: { run: Run; onDelete: () => void }) {
   const totalTokens = run.tokens_input + run.tokens_output;
-  const timeAgo = formatTimeAgo(run.created_at);
-
   return (
-    <div
-      className="group flex cursor-pointer items-center gap-3 px-4 py-2.5 outline-none hover:bg-muted/50 focus-visible:bg-muted/50"
-      {...clickableProps(onSelect)}
-    >
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" className="shrink-0 text-xs">
+    <ListRow
+      title={run.agent_name}
+      to={`/history/${encodeURIComponent(run.id)}`}
+      badges={
+        <>
+          <Badge variant="outline">
             {run.run_type === "eval_task" ? "evaluation" : run.run_type}
           </Badge>
-          <span className="truncate text-sm font-medium">{run.agent_name}</span>
           <StatusBadge status={run.status} />
-        </div>
-        {run.task_input && (
-          <p className="mt-0.5 truncate text-xs text-muted-foreground">{run.task_input}</p>
-        )}
-      </div>
-
-      <div className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
-        {run.model && <span className="hidden max-w-[120px] truncate sm:inline">{run.model}</span>}
-        <span className="flex items-center gap-1">
-          <Clock className="size-3" />
-          {dur}
-        </span>
-        <span className="flex items-center gap-1">
-          <Zap className="size-3" />
-          {totalTokens.toLocaleString()}
-        </span>
-        <span className="flex items-center gap-1">
-          <Cpu className="size-3" />
-          {run.llm_calls}
-        </span>
-        <span className="text-muted-foreground/60">{timeAgo}</span>
-        <ChevronRight className="size-3.5 text-muted-foreground/40" />
+        </>
+      }
+      description={run.task_input}
+      facts={
+        <>
+          {run.model && <span className="max-w-32 truncate">{run.model}</span>}
+          <span>{formatDuration(run.duration_ms)}</span>
+          <span>{plural(totalTokens, "token")}</span>
+          <span>{plural(run.llm_calls, "model call")}</span>
+          <time dateTime={run.created_at} title={new Date(run.created_at).toLocaleString()}>
+            {formatTimeAgo(run.created_at)}
+          </time>
+        </>
+      }
+      actions={
         <Button
           variant="ghost"
           size="icon"
-          className="size-6 opacity-0 group-hover:opacity-100"
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete();
-          }}
-          aria-label="Delete run"
+          className="size-8"
+          onClick={onDelete}
+          aria-label={`Delete run of ${run.agent_name}`}
+          title="Delete"
         >
-          <Trash2 className="size-3" />
+          <Trash2 />
         </Button>
-      </div>
-    </div>
+      }
+    />
   );
 }
 

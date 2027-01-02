@@ -24,7 +24,7 @@ async def main():
         return
 
     # Create LLM client
-    client = OpenAIChatCompletionClient(model="gpt-4.1-mini", api_key=api_key)
+    client = OpenAIChatCompletionClient(model="gpt-6-luna", api_key=api_key)
 
     # Create evaluation tasks
     tasks = [
@@ -48,7 +48,7 @@ async def main():
     # 1. Direct model target
     model_target = ModelEvalTarget(
         client=client,
-        name="gpt-4.1-nano",
+        name="gpt-6-luna",
         system_message="You are a helpful assistant. Give clear, concise answers.",
     )
 
@@ -59,17 +59,17 @@ async def main():
         instructions="You are a helpful assistant. Provide accurate and helpful responses.",
         model_client=client,
     )
-    agent_target = AgentEvalTarget(agent, name="gpt-4.1-nano-Agent")
+    agent_target = AgentEvalTarget(agent, name="gpt-6-luna-Agent")
 
     print("🎯 Created evaluation targets:")
     print(f"  - {model_target.name}")
     print(f"  - {agent_target.name}")
 
     # Create LLM judge
-    judge_client = OpenAIChatCompletionClient(model="gpt-4.1-mini", api_key=api_key)
+    judge_client = OpenAIChatCompletionClient(model="gpt-6-luna", api_key=api_key)
     judge = LLMEvalJudge(
         client=judge_client,
-        name="gpt-4.1-mini-Judge",
+        name="gpt-6-luna-Judge",
         default_criteria=["accuracy", "helpfulness", "clarity"],
     )
 

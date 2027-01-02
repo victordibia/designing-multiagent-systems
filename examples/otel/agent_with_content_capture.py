@@ -33,7 +33,7 @@ async def main():
         print("Please set OPENAI_API_KEY environment variable")
         return
 
-    model = OpenAIChatCompletionClient(model="gpt-4.1-mini", api_key=api_key)
+    model = OpenAIChatCompletionClient(model="gpt-6-luna", api_key=api_key)
 
     agent = Agent(
         name="weather_debug",

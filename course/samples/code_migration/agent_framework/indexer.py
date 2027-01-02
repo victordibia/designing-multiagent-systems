@@ -9,6 +9,11 @@ Features:
 - Idempotent: Only processes new or unprocessed samples
 - Threaded: Parallel LLM calls for faster processing
 - Saves progress incrementally to index.json
+
+Prerequisites:
+    - pip install "agent-framework>=1.29,<2"  (tested with 1.29.0, Python 3.11+)
+    - Set AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY and AZURE_OPENAI_MODEL
+      (your deployment name)
 """
 
 import argparse
@@ -16,13 +21,15 @@ import asyncio
 import json
 import os
 import sys
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 from threading import Lock
 from typing import Annotated
 
-from agent_framework.azure import AzureOpenAIChatClient 
+from agent_framework import Agent
+from agent_framework.openai import OpenAIChatCompletionClient
 from pydantic import BaseModel, Field
 
 # Configuration - will be set from command line args
@@ -68,7 +75,7 @@ class SampleEntry(BaseModel):
 def scan_python_samples(repo_root: Path) -> list[dict]:
     """Scan Python samples directory and extract basic metadata."""
     samples = []
-    python_samples_dir = repo_root / "python/samples/getting_started"
+    python_samples_dir = repo_root / "python/samples"
 
     if not python_samples_dir.exists():
         print(f"Warning: Python samples directory not found: {python_samples_dir}")
@@ -81,7 +88,7 @@ def scan_python_samples(repo_root: Path) -> list[dict]:
 
         # Extract category from directory structure
         rel_path = py_file.relative_to(python_samples_dir)
-        category = rel_path.parts[0] if len(rel_path.parts) > 1 else "uncategorized"
+        category = "/".join(rel_path.parts[:-1][:2]) or "uncategorized"
 
         # Generate name from filename
         name = py_file.stem
@@ -120,7 +127,7 @@ def scan_dotnet_samples(repo_root: Path) -> list[dict]:
 
         # Extract category from directory structure
         rel_path = cs_file.relative_to(dotnet_samples_dir)
-        category = rel_path.parts[0] if len(rel_path.parts) > 1 else "uncategorized"
+        category = "/".join(rel_path.parts[:-1][:2]) or "uncategorized"
 
         # Generate name from filename
         name = cs_file.stem
@@ -148,7 +155,7 @@ def scan_documentation(repo_root: Path, language: str) -> list[dict]:
     docs = []
 
     if language == "python":
-        samples_dir = repo_root / "python/samples/getting_started"
+        samples_dir = repo_root / "python/samples"
     elif language == "dotnet":
         samples_dir = repo_root / "dotnet/samples"
     else:
@@ -165,7 +172,7 @@ def scan_documentation(repo_root: Path, language: str) -> list[dict]:
 
         # Get category from parent directory
         if len(rel_path.parts) > 1:
-            category = rel_path.parts[0]
+            category = "/".join(rel_path.parts[:-1][:2])
         else:
             category = "root"  # Root README
 
@@ -221,6 +228,14 @@ def extract_readme_content(file_path: str, repo_root: Path, max_chars: int = 800
         return ""
 
 
+def create_client() -> OpenAIChatCompletionClient:
+    """Create the Azure OpenAI client. The key is read from AZURE_OPENAI_API_KEY."""
+    return OpenAIChatCompletionClient(
+        model=os.environ.get("AZURE_OPENAI_MODEL", "gpt-4.1-mini"),
+        azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
+    )
+
+
 async def enhance_documentation_with_llm(doc: dict, repo_root: Path) -> dict:
     """Use Azure OpenAI to generate metadata from README documentation."""
     readme_content = extract_readme_content(doc["file_path"], repo_root)
@@ -257,15 +272,15 @@ Generate:
    - Patterns: 'human_in_loop', 'fan_out', 'checkpoint', 'reflection'
 """
 
-    try:
-        # Use Azure OpenAI Client with structured output
-        client = AzureOpenAIChatClient()
-        agent = client.create_agent(
-            name="DocumentationAnalyzer",
-            instructions="You are an expert at analyzing technical documentation and creating helpful metadata for migration guides.",
-        )
+    # Use Azure OpenAI Client with structured output
+    agent = Agent(
+        client=create_client(),
+        name="DocumentationAnalyzer",
+        instructions="You are an expert at analyzing technical documentation and creating helpful metadata for migration guides.",
+    )
 
-        result = await agent.run(prompt, response_format=SampleMetadata)
+    try:
+        result = await agent.run(prompt, options={"response_format": SampleMetadata})
 
         if result.value:
             metadata: SampleMetadata = result.value  # type: ignore
@@ -319,15 +334,15 @@ Generate:
    - Patterns: 'human_in_loop', 'fan_out', 'checkpoint', 'reflection'
 """
 
-    try:
-        # Use OpenAI Responses Client with structured output
-        client = AzureOpenAIChatClient()
-        agent = client.create_agent(
-            name="SampleAnalyzer",
-            instructions="You are an expert at analyzing code samples and creating helpful documentation metadata.",
-        )
+    # Use Azure OpenAI Client with structured output
+    agent = Agent(
+        client=create_client(),
+        name="SampleAnalyzer",
+        instructions="You are an expert at analyzing code samples and creating helpful documentation metadata.",
+    )
 
-        result = await agent.run(prompt, response_format=SampleMetadata)
+    try:
+        result = await agent.run(prompt, options={"response_format": SampleMetadata})
 
         if result.value:
             metadata: SampleMetadata = result.value  # type: ignore
@@ -345,10 +360,10 @@ Generate:
 
         # Check if this is a retriable error (client configuration, network, rate limits)
         retriable_errors = [
-            "model id is required",
             "api key",
             "authentication",
             "credential",
+            "deployment",
             "rate limit",
             "timeout",
             "connection",
@@ -393,14 +408,19 @@ def save_index(index_data: dict) -> None:
 
 
 def merge_samples(existing: list[dict], new: list[dict]) -> list[dict]:
-    """Merge new samples with existing, preserving processed entries."""
+    """Merge new samples with existing, preserving processed entries.
+
+    Entries whose file is no longer in the repo are dropped.
+    """
     existing_map = {s["file_path"]: s for s in existing}
+    merged = [existing_map.get(s["file_path"], s) for s in new]
 
-    for sample in new:
-        if sample["file_path"] not in existing_map:
-            existing_map[sample["file_path"]] = sample
-
-    return list(existing_map.values())
+    # fetch_sample looks samples up by name, so repeated names (main, Program) become the path
+    counts = Counter(s["name"] for s in merged)
+    for sample in merged:
+        if counts[sample["name"]] > 1:
+            sample["name"] = sample["file_path"]
+    return merged
 
 
 async def process_sample_async(sample: dict, repo_root: Path) -> dict:
@@ -452,7 +472,7 @@ The indexer will:
         sys.exit(1)
 
     # Check if it looks like the agent-framework repo
-    python_samples_dir = repo_root / "python/samples/getting_started"
+    python_samples_dir = repo_root / "python/samples"
     dotnet_samples_dir = repo_root / "dotnet/samples"
 
     if not python_samples_dir.exists() and not dotnet_samples_dir.exists():

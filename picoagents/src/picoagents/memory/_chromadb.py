@@ -93,7 +93,7 @@ class ChromaDBMemory(Component[ChromaDBMemoryConfig], BaseMemory):
         if not HAS_CHROMADB:
             raise ImportError(
                 "ChromaDB is required for ChromaDBMemory. "
-                "Install with: pip install chromadb"
+                'Install with: pip install "picoagents[rag]"'
             )
 
         super().__init__(max_memories)

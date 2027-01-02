@@ -86,7 +86,7 @@ async def weather_example():
     print("=== Weather Structured Output ===\n")
 
     options = ClaudeAgentOptions(
-        model="claude-sonnet-4-5",
+        model="claude-sonnet-5-5",
         system_prompt=(
             "You are a weather service. Provide realistic weather data "
             "in the exact JSON format requested."
@@ -119,7 +119,7 @@ async def book_analysis_example():
     print("\n=== Book Analysis Structured Output ===\n")
 
     options = ClaudeAgentOptions(
-        model="claude-sonnet-4-5",
+        model="claude-sonnet-5-5",
         system_prompt=(
             "You are a literary analyst. Analyze books and provide "
             "structured analysis in the exact JSON format requested."
@@ -179,7 +179,7 @@ async def list_extraction_example():
     }
 
     options = ClaudeAgentOptions(
-        model="claude-sonnet-4-5",
+        model="claude-sonnet-5-5",
         system_prompt="Extract and categorize items from the user's text.",
         permission_mode="bypassPermissions",
         max_turns=3,
@@ -216,8 +216,8 @@ async def list_extraction_example():
 async def main():
     """Run all structured output examples."""
     print("=== Structured Output Examples (Claude Agent SDK) ===\n")
-    print("Note: Structured outputs require claude-sonnet-4-5 or "
-          "claude-opus-4-1\n")
+    print("Note: Structured outputs need a model that supports them, "
+          "such as claude-sonnet-5-5\n")
 
     await weather_example()
     await book_analysis_example()

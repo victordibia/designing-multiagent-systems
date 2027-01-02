@@ -18,6 +18,21 @@ from typing import TYPE_CHECKING, Any, Optional
 
 from ._middleware import BaseMiddleware, MiddlewareContext
 
+
+def _usage_count(usage: object, *names: str) -> Optional[int]:
+    """Return the first integer attribute of ``usage`` among ``names``.
+
+    picoagents' own ``Usage`` type carries ``tokens_input``/``tokens_output``;
+    raw provider usage objects carry ``prompt_tokens``/``completion_tokens``.
+    Before 0.6.0 this middleware only looked for the provider names, so token
+    metrics were never recorded for picoagents results.
+    """
+    for name in names:
+        value = getattr(usage, name, None)
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+    return None
+
 logger = logging.getLogger(__name__)
 
 # Gracefully handle missing OpenTelemetry libraries
@@ -289,8 +304,8 @@ class OTelMiddleware(BaseMiddleware):
 
             # Add response attributes and metrics for model calls
             if context.operation == "model_call" and hasattr(result, "usage"):
-                if hasattr(result.usage, "prompt_tokens"):
-                    tokens_in = result.usage.prompt_tokens
+                tokens_in = _usage_count(result.usage, "tokens_input", "prompt_tokens")
+                if tokens_in is not None:
                     span.set_attribute("gen_ai.usage.input_tokens", tokens_in)
                     if self._token_histogram:
                         self._token_histogram.record(
@@ -301,8 +316,8 @@ class OTelMiddleware(BaseMiddleware):
                             },
                         )
 
-                if hasattr(result.usage, "completion_tokens"):
-                    tokens_out = result.usage.completion_tokens
+                tokens_out = _usage_count(result.usage, "tokens_output", "completion_tokens")
+                if tokens_out is not None:
                     span.set_attribute("gen_ai.usage.output_tokens", tokens_out)
                     if self._token_histogram:
                         self._token_histogram.record(

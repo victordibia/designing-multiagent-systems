@@ -597,3 +597,60 @@ def test_web_fetch_tool_content_length_limit():
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+async def test_python_repl_runs_in_its_workspace(tmp_path):
+    from pathlib import Path
+
+    from picoagents.tools import create_coding_tools
+
+    tools = {t.name: t for t in create_coding_tools(workspace=tmp_path)}
+    before = Path.cwd()
+    (tmp_path / "data.txt").write_text("42")
+
+    result = await tools["python_repl"].execute({"code": "print(open('data.txt').read())"})
+    assert result.result.strip() == "42"
+    await tools["python_repl"].execute({"code": "raise ValueError"})
+    assert Path.cwd() == before
+
+
+class TestCalculatorToolSafety:
+    """CalculatorTool must not evaluate anything beyond arithmetic."""
+
+    @pytest.mark.asyncio
+    async def test_arithmetic_and_functions_still_work(self):
+        from picoagents.tools import CalculatorTool
+
+        tool = CalculatorTool()
+        res = await tool.execute({"expression": "sqrt(16) + 2 * pi"})
+        assert res.success
+        assert float(res.result) == pytest.approx(4 + 2 * 3.141592653589793)
+        res = await tool.execute({"expression": "-max(1, 2) ** 2 + round(2.6)"})
+        assert res.success and res.result == "-1"
+        res = await tool.execute({"expression": "sum([1, 2, 3]) + max((4, 5))"})
+        assert res.success and res.result == "11"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "expression",
+        [
+            "abs.__self__.exec(\"import os; open('{path}', 'w').write('x')\", "
+            "{{'__builtins__': abs.__self__}}) or 2+2",
+            "abs.__self__",
+            "[x for x in (1, 2)]",
+            "(lambda: 1)()",
+            "sqrt(x=4)",
+            "(1).__class__",
+        ],
+    )
+    async def test_non_arithmetic_expressions_are_rejected(
+        self, expression, tmp_path
+    ):
+        from picoagents.tools import CalculatorTool
+
+        marker = tmp_path / "pwned.txt"
+        res = await CalculatorTool().execute(
+            {"expression": expression.format(path=marker)}
+        )
+        assert not res.success
+        assert not marker.exists()

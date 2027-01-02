@@ -9,6 +9,8 @@ import asyncio
 import sys
 from typing import List, Optional
 
+from .. import __version__
+
 
 def main(args: Optional[List[str]] = None) -> None:
     """Main CLI entry point with subcommands.
@@ -34,7 +36,9 @@ Examples:
     )
 
     # Add version flag
-    parser.add_argument("--version", action="version", version="picoagents 0.1.0")
+    parser.add_argument(
+        "--version", action="version", version=f"picoagents {__version__}"
+    )
 
     # Create subparsers for commands
     subparsers = parser.add_subparsers(

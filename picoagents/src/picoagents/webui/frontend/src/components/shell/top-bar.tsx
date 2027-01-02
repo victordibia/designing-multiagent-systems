@@ -53,8 +53,10 @@ export function TopBar({ crumbs, showDebugToggle, debugOpen, onToggleDebug }: To
           <Button
             variant="ghost"
             size="icon"
-            className={cn("size-7", debugOpen && "bg-accent text-accent-foreground")}
+            className={cn("size-8", debugOpen && "bg-accent text-accent-foreground")}
             onClick={onToggleDebug}
+            aria-label="Debug panel"
+            aria-pressed={debugOpen}
             title={debugOpen ? "Hide debug panel" : "Show debug panel"}
           >
             <PanelRight className="size-4" />

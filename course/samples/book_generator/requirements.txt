@@ -1,3 +1,5 @@
+# agent_framework/workflow.py, tested with 1.29.0
+agent-framework>=1.29,<2; python_version >= '3.11'
 fpdf  
 google-genai 
 autogen-core

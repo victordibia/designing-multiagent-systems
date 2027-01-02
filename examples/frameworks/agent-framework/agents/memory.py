@@ -5,23 +5,22 @@ Equivalent to: examples/agents/memory.py (PicoAgents)
 
 This example demonstrates how to use ContextProvider for memory injection
 in Agent Framework. The ContextProvider pattern is similar to PicoAgents'
-memory system but with explicit invoking/invoked hooks.
+memory system but with explicit before_run/after_run hooks.
 
 Run: python examples/frameworks/agent-framework/agents/memory.py
 
 Prerequisites:
-    - pip install agent-framework[azure]
-    - Set AZURE_OPENAI_ENDPOINT and AZURE_OPENAI_CHAT_DEPLOYMENT_NAME
-    - Either set AZURE_OPENAI_API_KEY or run `az login` for Azure CLI auth
+    - pip install "agent-framework>=1.29,<2"
+    - Set AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY and AZURE_OPENAI_MODEL
+      (your deployment name)
 """
 
 import asyncio
 import os
-from collections.abc import MutableSequence, Sequence
 from typing import Any
 
-from agent_framework import ChatAgent, ChatMessage, Context, ContextProvider
-from agent_framework.azure import AzureOpenAIChatClient
+from agent_framework import Agent, AgentSession, ContextProvider, SessionContext
+from agent_framework.openai import OpenAIChatCompletionClient
 
 
 class ListMemory(ContextProvider):
@@ -32,6 +31,7 @@ class ListMemory(ContextProvider):
     """
 
     def __init__(self, max_memories: int = 10):
+        super().__init__(source_id="list_memory")
         self.memories: list[str] = []
         self.max_memories = max_memories
 
@@ -42,27 +42,31 @@ class ListMemory(ContextProvider):
         if len(self.memories) > self.max_memories:
             self.memories = self.memories[-self.max_memories:]
 
-    async def invoking(
+    async def before_run(
         self,
-        messages: ChatMessage | MutableSequence[ChatMessage],
-        **kwargs: Any,
-    ) -> Context:
+        *,
+        agent: Any,
+        session: AgentSession,
+        context: SessionContext,
+        state: dict[str, Any],
+    ) -> None:
         """Called before each agent invocation - inject memories as context."""
         if not self.memories:
-            return Context()
+            return
 
         # Format memories as additional instructions
         memory_text = "\n".join(f"- {m}" for m in self.memories)
         instructions = f"Consider the following user preferences:\n{memory_text}"
 
-        return Context(instructions=instructions)
+        context.extend_instructions(self.source_id, instructions)
 
-    async def invoked(
+    async def after_run(
         self,
-        request_messages: ChatMessage | Sequence[ChatMessage],
-        response_messages: ChatMessage | Sequence[ChatMessage] | None = None,
-        invoke_exception: Exception | None = None,
-        **kwargs: Any,
+        *,
+        agent: Any,
+        session: AgentSession,
+        context: SessionContext,
+        state: dict[str, Any],
     ) -> None:
         """Called after each agent invocation - could update memories here."""
         # In this simple example, we don't auto-extract memories
@@ -75,10 +79,9 @@ async def list_memory_example():
     print("=== LIST MEMORY EXAMPLE (Agent Framework) ===\n")
 
     # Create Azure client
-    client = AzureOpenAIChatClient(
-        deployment_name=os.environ.get(
-            "AZURE_OPENAI_CHAT_DEPLOYMENT_NAME", "gpt-4.1-mini"
-        ),
+    client = OpenAIChatCompletionClient(
+        model=os.environ.get("AZURE_OPENAI_MODEL", "gpt-4.1-mini"),
+        azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
     )
 
     # Create memory and add a preference
@@ -86,24 +89,24 @@ async def list_memory_example():
     memory.add("User loves pirate-style responses")
 
     # Create agent with memory as context provider
-    agent = ChatAgent(
-        chat_client=client,
+    agent = Agent(
+        client=client,
         name="assistant",
         instructions="You are helpful. Use any relevant context.",
-        context_providers=memory,
+        context_providers=[memory],
     )
 
-    # Create a thread to maintain conversation state
-    thread = agent.get_new_thread()
+    # Create a session to maintain conversation state
+    session = agent.create_session()
 
     # Run a query - the agent should respond in pirate style
-    result = await agent.run("What's 2+2?", thread=thread)
+    result = await agent.run("What's 2+2?", session=session)
     print(f"Response: {result.text}")
     print(f"Memory items: {len(memory.memories)}")
 
     # Add another preference and ask again
     memory.add("User prefers concise responses")
-    result = await agent.run("What's the meaning of life?", thread=thread)
+    result = await agent.run("What's the meaning of life?", session=session)
     print(f"\nResponse: {result.text}")
 
 

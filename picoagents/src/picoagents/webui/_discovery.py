@@ -17,6 +17,41 @@ from ._models import AgentInfo, Entity, OrchestratorInfo, WorkflowInfo
 logger: logging.Logger = logging.getLogger(__name__)
 
 
+def workflow_step_ids(workflow: Any) -> List[str]:
+    """Step ids of a workflow, in definition order."""
+    steps = getattr(workflow, "steps", None)
+    return list(steps.keys()) if isinstance(steps, dict) else []
+
+
+def workflow_start_step(workflow: Any) -> Optional[str]:
+    """Start step id (``start_step_id`` on current Workflow, ``start_step`` on older ones)."""
+    return getattr(workflow, "start_step_id", None) or getattr(workflow, "start_step", None)
+
+
+def infer_workflow_input_schema(workflow: Any) -> Optional[Dict[str, Any]]:
+    """JSON schema for the workflow's input.
+
+    Uses an explicit ``input_schema`` when the workflow defines one, otherwise
+    the Pydantic ``input_type`` of the start step. Returns None when neither
+    is available, which the UI renders as a free-form input.
+    """
+    explicit = getattr(workflow, "input_schema", None)
+    if explicit is not None:
+        return explicit
+    start = workflow_start_step(workflow)
+    steps = getattr(workflow, "steps", None)
+    if not start or not isinstance(steps, dict) or start not in steps:
+        return None
+    input_type = getattr(steps[start], "input_type", None)
+    if input_type is None or not hasattr(input_type, "model_json_schema"):
+        return None
+    try:
+        return input_type.model_json_schema()
+    except Exception as e:  # pragma: no cover - defensive
+        logger.debug(f"Could not extract input schema: {e}")
+        return None
+
+
 class PicoAgentsScanner:
     """Scans filesystem for PicoAgents entities following naming conventions."""
 
@@ -472,28 +507,9 @@ class PicoAgentsScanner:
         Returns:
             WorkflowInfo instance
         """
-        steps = (
-            list(getattr(workflow, "steps", {}).keys())
-            if hasattr(workflow, "steps")
-            else []
-        )
-        # Try both start_step and start_step_id for compatibility
-        start_step = getattr(workflow, "start_step_id", None) or getattr(workflow, "start_step", None)
-        input_schema = getattr(workflow, "input_schema", None)
-
-        # If no explicit input_schema, try to infer from the start step's input_type
-        if input_schema is None and start_step and hasattr(workflow, "steps"):
-            workflow_steps = getattr(workflow, "steps", {})
-            if start_step in workflow_steps:
-                first_step = workflow_steps[start_step]
-                if hasattr(first_step, "input_type"):
-                    input_type = first_step.input_type
-                    # Check if it's a Pydantic model with a schema
-                    if hasattr(input_type, "model_json_schema"):
-                        try:
-                            input_schema = input_type.model_json_schema()
-                        except Exception as e:
-                            logger.debug(f"Could not extract input schema: {e}")
+        steps = workflow_step_ids(workflow)
+        start_step = workflow_start_step(workflow)
+        input_schema = infer_workflow_input_schema(workflow)
 
         example_tasks = getattr(workflow, "example_tasks", [])
 

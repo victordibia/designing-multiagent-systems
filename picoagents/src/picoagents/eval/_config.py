@@ -35,7 +35,7 @@ class AgentConfig:
         >>> config = AgentConfig(
         ...     name="head_tail_gpt4o",
         ...     model_provider="azure",
-        ...     model_name="gpt-4o-mini",
+        ...     model_name="gpt-6-luna",
         ...     compaction="head_tail",
         ...     token_budget=50_000,
         ... )
@@ -47,7 +47,7 @@ class AgentConfig:
 
     # Model settings
     model_provider: str = "openai"  # "openai", "azure", "anthropic"
-    model_name: str = "gpt-4o-mini"
+    model_name: str = "gpt-6-luna"
 
     # Context management
     compaction: Optional[str] = None  # None, "head_tail", "sliding"
@@ -106,15 +106,21 @@ class AgentConfig:
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "AgentConfig":
-        """Create configuration from dictionary."""
+        """Create configuration from dictionary.
+
+        ``model`` and ``instructions`` are accepted as aliases for
+        ``model_name`` and ``system_prompt`` so a config can be written the
+        way an ``Agent(...)`` call is.
+        """
         return cls(
-            name=data["name"],
+            name=data.get("name", "target"),
             model_provider=data.get("model_provider", "openai"),
-            model_name=data.get("model_name", "gpt-4o-mini"),
+            model_name=data.get("model_name") or data.get("model", "gpt-6-luna"),
             compaction=data.get("compaction"),
             token_budget=data.get("token_budget", 50_000),
             head_ratio=data.get("head_ratio", 0.3),
-            system_prompt=data.get("system_prompt", "You are a helpful assistant."),
+            system_prompt=data.get("system_prompt")
+            or data.get("instructions", "You are a helpful assistant."),
             instruction_preset=data.get("instruction_preset"),
             tools=data.get("tools", ["coding"]),
             workspace=data.get("workspace"),
@@ -134,7 +140,7 @@ class AgentConfig:
 
         Example:
             >>> config = AgentConfig.from_string(
-            ...     "head_tail:model_name=gpt-4o,strategy=head_tail,budget=50000"
+            ...     "head_tail:model_name=gpt-6-luna,strategy=head_tail,budget=50000"
             ... )
         """
         if ":" not in config_str:

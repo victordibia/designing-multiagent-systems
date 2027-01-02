@@ -15,7 +15,12 @@ file_path pointer.
 """
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
+
+
+def _utcnow() -> datetime:
+    """Timezone-aware UTC now. SQLModel 0.0.4x rejects naive datetimes."""
+    return datetime.now(timezone.utc)
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import Column
@@ -44,7 +49,7 @@ class DBRun(SQLModel, table=True):
     status: str = "completed"  # "completed" | "error" | "cancelled"
     finish_reason: Optional[str] = None
 
-    task_input: Optional[str] = None  # First user message, truncated
+    task_input: Optional[str] = None  # What the user asked, truncated
     duration_ms: int = 0
     tokens_input: int = 0
     tokens_output: int = 0
@@ -59,7 +64,7 @@ class DBRun(SQLModel, table=True):
     parent_run_id: Optional[str] = Field(default=None, index=True)
 
     file_path: Optional[str] = None
-    created_at: datetime = Field(default_factory=datetime.utcnow, index=True)
+    created_at: datetime = Field(default_factory=_utcnow, index=True)
 
 
 # ---------------------------------------------------------------------------
@@ -87,8 +92,8 @@ class DBDataset(SQLModel, table=True):
     metadata_json: Optional[Dict[str, Any]] = Field(
         default=None, sa_column=Column("metadata", SA_JSON)
     )
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utcnow)
+    updated_at: datetime = Field(default_factory=_utcnow)
 
 
 # ---------------------------------------------------------------------------
@@ -119,8 +124,8 @@ class DBTask(SQLModel, table=True):
     metadata_json: Optional[Dict[str, Any]] = Field(
         default=None, sa_column=Column("metadata", SA_JSON)
     )
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utcnow)
+    updated_at: datetime = Field(default_factory=_utcnow)
 
 
 # ---------------------------------------------------------------------------
@@ -141,8 +146,8 @@ class DBTargetConfig(SQLModel, table=True):
     )
     entity_id: Optional[str] = None
     description: str = ""
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utcnow)
+    updated_at: datetime = Field(default_factory=_utcnow)
 
 
 # ---------------------------------------------------------------------------
@@ -182,7 +187,7 @@ class DBEvalRun(SQLModel, table=True):
 
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utcnow)
 
 
 # ---------------------------------------------------------------------------
@@ -218,4 +223,4 @@ class DBEvalResult(SQLModel, table=True):
     iterations: int = 0
     tool_calls: int = 0
 
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=_utcnow)

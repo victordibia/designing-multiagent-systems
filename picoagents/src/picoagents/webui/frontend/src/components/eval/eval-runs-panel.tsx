@@ -5,8 +5,11 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Label } from "@/components/ui/label";
+import { Field } from "@/components/ui/field";
+import { NativeSelect } from "@/components/ui/native-select";
+import { plural } from "@/lib/utils";
 import { EmptyState } from "@/components/shared/empty-state";
+import { ListRow } from "@/components/shared/list-row";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { EvalRunDetail } from "@/components/eval/eval-run-detail";
 import { navigate } from "@/lib/router";
@@ -132,18 +135,17 @@ export function EvalRunsPanel() {
     <div className="flex flex-col h-full">
       {/* Header */}
       <div className="flex items-center gap-2 border-b px-4 py-3">
-        <h3 className="text-sm font-semibold">Eval Runs</h3>
+        <h2 className="text-sm font-semibold">Evaluation runs</h2>
         <div className="ml-auto flex items-center gap-1">
           <Button
             variant="outline"
             size="sm"
-            className="h-7 text-xs"
             onClick={() => setShowLaunch(!showLaunch)}
           >
             <Play className="h-3 w-3 mr-1" />
             Launch
           </Button>
-          <Button variant="ghost" size="sm" className="h-7" onClick={load}>
+          <Button variant="ghost" size="icon" className="size-8" aria-label="Refresh" title="Refresh" onClick={load}>
             <RefreshCw className="h-3.5 w-3.5" />
           </Button>
         </div>
@@ -164,7 +166,7 @@ export function EvalRunsPanel() {
         {/* Eval runs list */}
         {loading ? (
           <div className="p-4 text-sm text-muted-foreground text-center">
-            Loading eval runs...
+            Loading evaluation runs...
           </div>
         ) : evalRuns.length === 0 ? (
           <EmptyState
@@ -184,72 +186,55 @@ export function EvalRunsPanel() {
             }
           />
         ) : (
-          <div className="divide-y">
+          <ul className="divide-y">
             {evalRuns.map((run) => (
-              <div
+              <ListRow
                 key={run.id}
-                className="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/50 cursor-pointer group"
-                onClick={() => setSelectedRun(run)}
-              >
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium">
-                      {run.dataset_name}
-                    </span>
-                    <StatusBadge status={run.status} />
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
-                    <span>
-                      {run.target_names?.join(", ") || "No targets"}
-                    </span>
+                title={run.dataset_name}
+                onSelect={() => setSelectedRun(run)}
+                badges={<StatusBadge status={run.status} />}
+                description={run.target_names?.join(", ") || "No targets"}
+                facts={
+                  <>
                     {run.status === "running" && (
-                      <>
-                        <span>|</span>
-                        <span>
-                          {run.completed_tasks}/{run.total_tasks} tasks
-                        </span>
-                        {run.current_target && (
-                          <span>| Target: {run.current_target}</span>
-                        )}
-                      </>
+                      <span>
+                        {run.completed_tasks} of {run.total_tasks} tasks
+                      </span>
                     )}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-1 shrink-0">
-                  {run.status === "running" && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-6 w-6 p-0"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleCancel(run.id);
-                      }}
-                    >
-                      <XCircle className="h-3.5 w-3.5" />
-                    </Button>
-                  )}
-                  {run.status === "completed" && run.file_path && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleExport(run.id);
-                      }}
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                    </Button>
-                  )}
-                  <span className="text-xs text-muted-foreground/60">
-                    {new Date(run.created_at).toLocaleDateString()}
-                  </span>
-                </div>
-              </div>
+                    <span>{new Date(run.created_at).toLocaleDateString()}</span>
+                  </>
+                }
+                actions={
+                  <>
+                    {run.status === "running" && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8"
+                        aria-label={`Cancel evaluation of ${run.dataset_name}`}
+                        title="Cancel"
+                        onClick={() => handleCancel(run.id)}
+                      >
+                        <XCircle />
+                      </Button>
+                    )}
+                    {run.status === "completed" && run.file_path && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8"
+                        aria-label={`Download results for ${run.dataset_name}`}
+                        title="Download results"
+                        onClick={() => handleExport(run.id)}
+                      >
+                        <Download />
+                      </Button>
+                    )}
+                  </>
+                }
+              />
             ))}
-          </div>
+          </ul>
         )}
       </div>
     </div>
@@ -319,43 +304,36 @@ function LaunchEvalForm({
 
   return (
     <div className="border-b bg-muted/30 px-4 py-3 space-y-2">
-      <p className="text-xs font-medium">Launch Evaluation</p>
+      <p className="text-xs font-medium">Launch evaluation</p>
 
       {/* Dataset selector */}
-      <div>
-        <Label className="text-xs">Dataset</Label>
-        {datasets.length === 0 ? (
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 text-xs"
-            onClick={() => navigate("/evaluation/datasets")}
-          >
-            No datasets yet - create one
-          </Button>
-        ) : (
-          <select
+      {datasets.length === 0 ? (
+        <Button variant="outline" size="sm" onClick={() => navigate("/evaluation/datasets")}>
+          No datasets yet - create one
+        </Button>
+      ) : (
+        <Field label="Dataset">
+          <NativeSelect
+            className="h-8"
             value={selectedDataset}
             onChange={(e) => setSelectedDataset(e.target.value)}
-            className="w-full h-7 text-xs border rounded-md px-2 bg-background"
           >
             {datasets.map((ds) => (
               <option key={ds.id} value={ds.id}>
-                {ds.name} ({ds.task_count} tasks)
+                {ds.name} ({plural(ds.task_count, "task")})
               </option>
             ))}
-          </select>
-        )}
-      </div>
+          </NativeSelect>
+        </Field>
+      )}
 
       {/* Target selector */}
-      <div>
-        <Label className="text-xs">Targets (select one or more)</Label>
+      <fieldset>
+        <legend className="text-xs font-medium">Targets (select one or more)</legend>
         {targets.length === 0 ? (
           <Button
             variant="outline"
             size="sm"
-            className="h-7 text-xs"
             onClick={() => navigate("/evaluation/targets")}
           >
             No targets yet - create one
@@ -376,7 +354,7 @@ function LaunchEvalForm({
                 <span>{t.name}</span>
                 <Badge
                   variant="outline"
-                  className="text-[10px] px-1 py-0"
+                  
                 >
                   {t.target_type}
                 </Badge>
@@ -384,14 +362,13 @@ function LaunchEvalForm({
             ))}
           </div>
         )}
-      </div>
+      </fieldset>
 
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
 
       <div className="flex gap-1">
         <Button
           size="sm"
-          className="h-7 text-xs"
           onClick={handleLaunch}
           disabled={
             submitting ||
@@ -400,12 +377,11 @@ function LaunchEvalForm({
           }
         >
           <Play className="h-3 w-3 mr-1" />
-          {submitting ? "Launching..." : "Launch Eval"}
+          {submitting ? "Launching..." : "Launch"}
         </Button>
         <Button
           variant="ghost"
           size="sm"
-          className="h-7 text-xs"
           onClick={onCancel}
         >
           Cancel

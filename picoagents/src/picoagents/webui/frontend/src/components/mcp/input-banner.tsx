@@ -65,15 +65,15 @@ export function InputBanner({ pending, onReply }: InputBannerProps) {
         ) : (
           <div className="mt-2 space-y-2">
             {fieldNames.map((name) => (
-              <div key={name} className="flex items-center gap-2">
-                <label className="w-32 truncate font-mono text-xs">{name}</label>
+              <label key={name} className="flex items-center gap-2">
+                <span className="w-32 truncate font-mono text-xs">{name}</span>
                 <Input
-                  className="h-7 text-xs"
+                  className="h-8"
                   placeholder={properties[name]?.description || properties[name]?.type}
                   value={values[name] ?? ""}
                   onChange={(e) => setValues((prev) => ({ ...prev, [name]: e.target.value }))}
                 />
-              </div>
+              </label>
             ))}
             <div className="flex justify-end gap-2">
               <Button size="sm" variant="outline" onClick={() => onReply(pending.input_id, "decline", null)}>

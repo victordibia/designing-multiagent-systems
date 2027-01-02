@@ -33,7 +33,7 @@ import {
   SidebarMenuSubButton,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { navigate } from "@/lib/router";
+import { Link } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import type { Entity } from "@/types";
 import type { McpServerSummary } from "@/types/mcp";
@@ -49,6 +49,11 @@ interface AppSidebarProps {
   /** picoagents version serving this UI. */
   version?: string;
 }
+
+/** Small button on a sidebar row: revealed on hover, always shown on touch
+ *  screens, and reachable from the keyboard. */
+const ROW_ACTION =
+  "absolute flex size-6 items-center justify-center rounded text-muted-foreground opacity-0 outline-none transition-opacity focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:opacity-100";
 
 interface EntitySectionSpec {
   key: string;
@@ -77,15 +82,16 @@ export function AppSidebar({
   return (
     <Sidebar>
       <SidebarHeader className={cn(!open && "justify-center px-0")}>
-        <button
-          className="flex items-center gap-2 text-sm font-semibold outline-none"
-          onClick={() => navigate("/overview")}
+        <Link
+          to="/overview"
+          aria-label="PicoAgents overview"
+          className="flex items-center gap-2 rounded-md text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
           <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <Bot className="size-4" />
           </span>
           {open && <span>PicoAgents</span>}
-        </button>
+        </Link>
       </SidebarHeader>
 
       <SidebarContent>
@@ -95,7 +101,7 @@ export function AppSidebar({
               <SidebarMenuButton
                 isActive={section === "overview"}
                 tooltip="Overview"
-                onClick={() => navigate("/overview")}
+                to="/overview"
               >
                 <LayoutDashboard className="size-4 shrink-0" />
                 <SidebarMenuLabel>Overview</SidebarMenuLabel>
@@ -115,12 +121,12 @@ export function AppSidebar({
                   <SidebarMenuButton
                     isActive={isActive}
                     tooltip={spec.label}
-                    onClick={() => navigate(`/${spec.key}`)}
+                    to={`/${spec.key}`}
                   >
                     <spec.icon className="size-4 shrink-0" />
                     <SidebarMenuLabel>{spec.label}</SidebarMenuLabel>
                     {open && sectionEntities.length > 0 && (
-                      <span className="ml-auto text-xs text-sidebar-foreground/50">
+                      <span className="ml-auto text-xs text-muted-foreground">
                         {sectionEntities.length}
                       </span>
                     )}
@@ -130,15 +136,13 @@ export function AppSidebar({
                       {sectionEntities.map((entity) => {
                         const canDelete =
                           onDeleteEntity &&
-                          ["memory", "github"].includes((entity as any).source);
+                          ["memory", "github"].includes(entity.source);
                         return (
                           <li key={entity.id} className="group/entity relative">
                             <SidebarMenuSubButton
                               isActive={section === spec.key && selectedId === entity.id}
-                              className={cn(canDelete && "pr-6")}
-                              onClick={() =>
-                                navigate(`/${spec.key}/${encodeURIComponent(entity.id)}`)
-                              }
+                              className={cn(canDelete && "pr-8")}
+                              to={`/${spec.key}/${encodeURIComponent(entity.id)}`}
                             >
                               <span className="truncate font-mono">
                                 {entity.name || entity.id}
@@ -146,12 +150,10 @@ export function AppSidebar({
                             </SidebarMenuSubButton>
                             {canDelete && (
                               <button
-                                className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-0.5 text-sidebar-foreground/40 opacity-0 transition-opacity hover:text-destructive group-hover/entity:opacity-100"
-                                title="Remove entity"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onDeleteEntity(entity);
-                                }}
+                                className={cn(ROW_ACTION, "right-0.5 top-0.5 hover:text-destructive group-hover/entity:opacity-100")}
+                                aria-label={`Remove ${entity.name || entity.id}`}
+                                title="Remove"
+                                onClick={() => onDeleteEntity(entity)}
                               >
                                 <Trash2 className="size-3" />
                               </button>
@@ -168,7 +170,7 @@ export function AppSidebar({
               <SidebarMenuButton
                 isActive={section === "gallery"}
                 tooltip="Examples"
-                onClick={() => navigate("/gallery")}
+                to="/gallery"
               >
                 <BookOpen className="size-4 shrink-0" />
                 <SidebarMenuLabel>Examples</SidebarMenuLabel>
@@ -184,7 +186,7 @@ export function AppSidebar({
               <SidebarMenuButton
                 isActive={section === "history"}
                 tooltip="History"
-                onClick={() => navigate("/history")}
+                to="/history"
               >
                 <History className="size-4 shrink-0" />
                 <SidebarMenuLabel>History</SidebarMenuLabel>
@@ -194,7 +196,7 @@ export function AppSidebar({
               <SidebarMenuButton
                 isActive={section === "evaluation"}
                 tooltip="Evaluation"
-                onClick={() => navigate("/evaluation/runs")}
+                to="/evaluation/runs"
               >
                 <FlaskConical className="size-4 shrink-0" />
                 <SidebarMenuLabel>Evaluation</SidebarMenuLabel>
@@ -210,41 +212,29 @@ export function AppSidebar({
               <SidebarMenuButton
                 isActive={section === "mcp" && !selectedId}
                 tooltip="MCP Playground"
-                onClick={() => navigate("/mcp")}
+                to="/mcp"
               >
                 <Cable className="size-4 shrink-0" />
                 <SidebarMenuLabel>MCP Playground</SidebarMenuLabel>
-                {open && onAddMcpServer && (
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    title="Add MCP server"
-                    className="ml-auto rounded p-0.5 text-sidebar-foreground/40 opacity-0 transition-opacity hover:text-sidebar-foreground group-hover/mcp:opacity-100"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onAddMcpServer();
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        onAddMcpServer();
-                      }
-                    }}
-                  >
-                    <Plus className="size-3.5" />
-                  </span>
-                )}
               </SidebarMenuButton>
+              {open && onAddMcpServer && (
+                <button
+                  type="button"
+                  aria-label="Add MCP server"
+                  title="Add MCP server"
+                  className={cn(ROW_ACTION, "right-0.5 top-1 hover:text-sidebar-foreground group-hover/mcp:opacity-100")}
+                  onClick={onAddMcpServer}
+                >
+                  <Plus className="size-3.5" />
+                </button>
+              )}
               {mcpServers.length > 0 && (
                 <SidebarMenuSub>
                   {mcpServers.map((server) => (
                     <li key={server.server_id}>
                       <SidebarMenuSubButton
                         isActive={section === "mcp" && selectedId === server.server_id}
-                        onClick={() =>
-                          navigate(`/mcp/${encodeURIComponent(server.server_id)}`)
-                        }
+                        to={`/mcp/${encodeURIComponent(server.server_id)}`}
                       >
                         <span
                           className={cn(
@@ -254,6 +244,7 @@ export function AppSidebar({
                               : "bg-sidebar-foreground/30"
                           )}
                         />
+                        <span className="sr-only">{server.status}: </span>
                         <span className="truncate font-mono">{server.server_id}</span>
                       </SidebarMenuSubButton>
                     </li>
@@ -267,7 +258,7 @@ export function AppSidebar({
 
       {open && version && (
         <SidebarFooter>
-          <span className="px-2 text-xs text-sidebar-foreground/40">
+          <span className="px-2 text-xs text-muted-foreground">
             picoagents {version}
           </span>
         </SidebarFooter>
